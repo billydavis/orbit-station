@@ -788,9 +788,16 @@ stored on the board, at almost no cost.
 
 **Phases:**
 1. Build step, flash serving, Overview tab (screens 1-5, board stats, recent
-   events). Done, 4.5 KB gzipped; needs checking on the board.
+   events). Done, 4.5 KB gzipped, checked on the board.
 2. `GET /api/v1/storage` (read-only: NVS stats and namespace/key sizes,
-   LittleFS used/total and files, under `health::pause`), and the Stored tab.
+   LittleFS used/total and files, partitions, under `health::pause`), and the
+   Stored tab. Done (page now 6.9 KB gzipped); needs checking on the board.
+   - The file walk uses `readdir` + `stat`: `File::openNextFile()` opens every
+     file, and took 1.8 s for 15 files (GET /pictures still does); this takes
+     0.6 s. The whole endpoint is about 1 s, on demand only.
+   - Free space is the picture store's kept-up-to-date figure
+     (`pictures::knownFreeBytes()`), not `LittleFS.usedBytes()`.
+   - Which pictures are in use comes from `/screens`, not GET /pictures.
 3. The API tab (hand-written reference, try-it for GETs, controls list from
    live `/capabilities`), and the README's endpoint tables slimmed to point
    at it. Rule from then on: a new endpoint updates `web/index.html`.

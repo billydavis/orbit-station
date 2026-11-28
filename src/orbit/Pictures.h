@@ -45,6 +45,11 @@ namespace pictures {
 
     void capabilities(JsonObject out);
 
+    // LittleFS's free space, as last worked out and kept up to date since:
+    // LittleFS.usedBytes() walks the whole file system, which is slow on a
+    // full one. Exact after an upload, close otherwise.
+    size_t knownFreeBytes();
+
     // Goes up whenever a picture is stored or removed, so screens know when
     // to look at the store again.
     uint32_t generation();

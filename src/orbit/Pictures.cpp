@@ -369,6 +369,8 @@ namespace pictures {
 
     uint32_t generation() { return changes; }
 
+    size_t knownFreeBytes() { return lastFree(); }
+
     void capabilities(JsonObject out) {
         out["maxBytes"] = MAX_BYTES;
         out["width"] = SIZE;
