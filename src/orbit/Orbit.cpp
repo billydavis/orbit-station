@@ -673,7 +673,13 @@ namespace orbit {
 
         void handleGetPictures() {
             JsonDocument doc;
-            pictures::list(doc.to<JsonObject>(), picturesInUse());
+            const std::vector<String> inUse = picturesInUse();
+            // Reading the store can take a while on a full file system; the
+            // loop watchdog (5 s) would restart the board, as it did for
+            // GET /pictures before (see lastFree in Pictures.cpp).
+            health::pause(true);
+            pictures::list(doc.to<JsonObject>(), inUse);
+            health::pause(false);
             sendJson(200, doc);
         }
 

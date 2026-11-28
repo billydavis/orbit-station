@@ -79,9 +79,33 @@ namespace pictures {
             return std::find(inUse.begin(), inUse.end(), hash) != inUse.end();
         }
 
+        // LittleFS.usedBytes() walks every block of the file system, which
+        // is slow on a full one (and slower while animations play). So the
+        // free space is worked out exactly only when an upload makes room
+        // (the watchdog is paused then), and kept up to date from what this
+        // store adds and removes in between. Other writers (drawings, clock
+        // faces) stay inside RESERVE, and an upload always checks exactly, so
+        // a stale figure only colours the room GET reports.
+        constexpr size_t UNKNOWN = SIZE_MAX;
+        size_t knownFree = UNKNOWN;
+
+        size_t inBlocks(size_t bytes) { return (bytes + 4095) / 4096 * 4096; }
+
         size_t freeBytes() {
             const size_t total = LittleFS.totalBytes(), usedBytes = LittleFS.usedBytes();
-            return total > usedBytes ? total - usedBytes : 0;
+            knownFree = total > usedBytes ? total - usedBytes : 0;
+            return knownFree;
+        }
+
+        // The free space as last worked out, kept up to date since.
+        size_t lastFree() { return knownFree == UNKNOWN ? freeBytes() : knownFree; }
+
+        void spent(size_t bytes) {
+            if (knownFree != UNKNOWN) knownFree = knownFree > inBlocks(bytes) ? knownFree - inBlocks(bytes) : 0;
+        }
+
+        void freed(size_t bytes) {
+            if (knownFree != UNKNOWN) knownFree += inBlocks(bytes);
         }
 
         struct Held {
@@ -90,13 +114,15 @@ namespace pictures {
             time_t written;
         };
 
-        std::vector<Held> held() {
+        // The stored pictures. When each was written is only read if asked
+        // for (making room needs it, listing doesn't).
+        std::vector<Held> held(bool withTimes = false) {
             std::vector<Held> out;
             File dir = LittleFS.open(DIR);
             if (!dir || !dir.isDirectory()) return out;
             for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
                 const String name = f.name(); // just the name in this core
-                if (validHash(name)) out.push_back({name, f.size(), f.getLastWrite()});
+                if (validHash(name)) out.push_back({name, f.size(), withTimes ? f.getLastWrite() : 0});
             }
             return out;
         }
@@ -105,7 +131,7 @@ namespace pictures {
         // are free. False if that isn't enough.
         bool makeRoom(size_t need, const std::vector<String> &inUse) {
             if (freeBytes() >= need) return true;
-            std::vector<Held> spare = held();
+            std::vector<Held> spare = held(true);
             spare.erase(std::remove_if(spare.begin(), spare.end(), [&](const Held &h) { return used(h.hash, inUse); }), spare.end());
             std::sort(spare.begin(), spare.end(), [](const Held &a, const Held &b) { return a.written < b.written; });
             for (const Held &h : spare) {
@@ -268,6 +294,7 @@ namespace pictures {
             if (!LittleFS.rename(PARTIAL, path(up.hash))) fail(500, "couldn't store the picture's file");
             else {
                 changes++;
+                spent(up.length);
                 Serial.printf("Pictures: stored %s (%s, %u KB)\n", up.hash.c_str(), format, (unsigned) (up.length / 1024));
             }
         }
@@ -286,6 +313,7 @@ namespace pictures {
     }
 
     void list(JsonObject out, const std::vector<String> &inUse) {
+        const uint32_t start = millis();
         JsonArray arr = out["pictures"].to<JsonArray>();
         size_t total = 0;
         if (orbit::mountFiles()) {
@@ -304,9 +332,15 @@ namespace pictures {
         for (JsonObject p : arr) {
             if (!p["inUse"]) spare += p["bytes"].as<size_t>();
         }
-        const size_t room = freeBytes() + spare;
+        const uint32_t filesMs = millis() - start;
+        const size_t room = lastFree() + spare;
         out["roomBytes"] = room > RESERVE + SLACK ? room - RESERVE - SLACK : 0;
         out["maxBytes"] = MAX_BYTES;
+        const uint32_t tookMs = millis() - start;
+        if (tookMs > 500) {
+            health::event("Pictures: listing took %lu ms (files %lu ms, free space %lu ms)", (unsigned long) tookMs,
+                          (unsigned long) filesMs, (unsigned long) (tookMs - filesMs));
+        }
     }
 
     int remove(const String &hash, const std::vector<String> &inUse, String &error) {
@@ -322,11 +356,14 @@ namespace pictures {
             error = "a screen shows picture " + hash + "; take it off the screen first";
             return 409;
         }
+        struct stat st;
+        const size_t bytes = stat(vfs(path(hash)).c_str(), &st) == 0 ? st.st_size : 0;
         if (!LittleFS.remove(path(hash))) {
             error = "couldn't remove picture " + hash;
             return 500;
         }
         changes++;
+        freed(bytes);
         return 200;
     }
 

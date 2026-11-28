@@ -1,4 +1,5 @@
 #include "PictureControl.h"
+#include "core/Health.h"
 #include "makapix/Artwork.h"
 #include "orbit/Pictures.h"
 #include "orbit/Transition.h"
@@ -21,6 +22,8 @@ namespace orbit {
         constexpr uint32_t TICK_MS = 250;
         // The quickest an animation plays (a frame takes 20-30 ms to decode).
         constexpr uint32_t MIN_FRAME_MS = 30;
+        // How often the loading spinner moves, while a screen has nothing up.
+        constexpr uint32_t SPINNER_MS = 50;
         const char *const ORDERS[] = {"list", "shuffle", nullptr};
 
         // ---- The loader: decodes pictures and frames off the render task ----
@@ -101,6 +104,7 @@ namespace orbit {
             uint8_t *data = nullptr;
             if (!ensureBuffer(b.sprite)) error = "out of memory";
             else if (!(data = readFile(pictures::path(b.hash), length))) error = "can't read the file";
+            const uint32_t readMs = millis() - start;
             uint16_t *dst = data ? (uint16_t *) b.sprite->getBuffer() : nullptr;
             if (!data) {
             } else if (data[0] == 0xFF && data[1] == 0xD8) {
@@ -139,6 +143,9 @@ namespace orbit {
             free(data);
             if (error.length()) {
                 Serial.printf("Picture: screen %d can't show %s: %s\n", index, b.hash.c_str(), error.c_str());
+            } else if (millis() - start > 500) {
+                health::event("Picture: screen %d loaded %s (%s, %u KB) in %lu ms (reading %lu ms)", index, b.hash.c_str(), format,
+                              (unsigned) (length / 1024), (unsigned long) (millis() - start), (unsigned long) readMs);
             } else {
                 Serial.printf("Picture: screen %d loaded %s (%s, %lu ms, loader stack %u bytes spare)\n", index, b.hash.c_str(), format,
                               (unsigned long) (millis() - start), (unsigned) uxTaskGetStackHighWaterMark(nullptr));
@@ -287,6 +294,8 @@ namespace orbit {
             const uint32_t on = millis() - s.frameAt;
             return on >= s.shown.delay ? 1 : min(s.shown.delay - on, TICK_MS);
         }
+        // Nothing up yet: the loading spinner turns.
+        if (s.sequence.size() && !(s.shown.hash.length() && contains(s.sequence, s.shown.hash))) return SPINNER_MS;
         // Waiting for the loader, or a slideshow to run.
         return s.state == Loading || s.sequence.size() > 1 || (s.shown.hash.isEmpty() && !s.sequence.empty()) ? TICK_MS : 0;
     }
@@ -367,8 +376,21 @@ namespace orbit {
         String message;
         if (list.size() == 0) message = "No pictures";
         else if (s.sequence.empty()) message = s.failed.empty() ? "Waiting for pictures" : "Can't show these pictures";
-        if (message.length()) text::draw(spr, message, 120, 120, 13, Align::MiddleCenter, 0x7BEF, TFT_BLACK);
-        // Otherwise the first picture is loading: black for a moment.
+        if (message.length()) {
+            text::draw(spr, message, 120, 120, 13, Align::MiddleCenter, 0x7BEF, TFT_BLACK);
+            return;
+        }
+        // Otherwise the first picture is loading (a big GIF takes a few
+        // seconds to read): a quarter arc going round a dim ring.
+        constexpr int R = 34, W = 5;
+        spr.fillArc(120, 110, R, R - W, 0, 360, 0x2104);
+        const int a = ctx.nowMs * 360 / 1000 % 360;
+        if (a + 90 <= 360) spr.fillArc(120, 110, R, R - W, a, a + 90, 0x7BEF);
+        else {
+            spr.fillArc(120, 110, R, R - W, a, 360, 0x7BEF);
+            spr.fillArc(120, 110, R, R - W, 0, a + 90 - 360, 0x7BEF);
+        }
+        text::draw(spr, "Loading", 120, 168, 13, Align::MiddleCenter, 0x7BEF, TFT_BLACK);
     }
 
     void PictureControl::report(int screen, JsonObject params) {
