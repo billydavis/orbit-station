@@ -303,7 +303,7 @@ const EP = {
   epFiles: [
     ["GET", O + "/pictures", "The pictures the board holds",
       `<p><code>{"pictures": [{"hash", "bytes", "inUse"}], "bytes", "roomBytes", "maxBytes"}</code>. <code>roomBytes</code> is the most the next upload can be.
-       Slow on a full store (it opens every file).</p>`],
+       Quick once read; the first call after a restart or a change reads the store again (about a second).</p>`],
     ["PUT", O + "/pictures/{hash}", "Upload a picture",
       `<p>The body is the file itself, exactly 240x240 JPEG (baseline), PNG, GIF or WebP, up to 1 MB. <code>{hash}</code> is the first 16 hex digits of its SHA-256.
        Unused pictures are removed, oldest first, only when an upload needs the room.</p>

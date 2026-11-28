@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <mbedtls/sha256.h>
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -12,7 +13,7 @@
 namespace pictures {
 
     namespace {
-        const char *DIR = "/pictures";
+        const char *FOLDER = "/pictures";
         const char *PARTIAL = "/pictures/.upload"; // the file being received
         std::atomic<uint32_t> changes{0};
 
@@ -114,16 +115,31 @@ namespace pictures {
             time_t written;
         };
 
-        // The stored pictures. When each was written is only read if asked
-        // for (making room needs it, listing doesn't).
-        std::vector<Held> held(bool withTimes = false) {
+        // The stored pictures. Read with plain readdir and one stat each
+        // (File's openNextFile() also opens every file, and getLastWrite()
+        // stats it again: 1.8 s for 15 pictures, against 0.6 s), and kept
+        // until the store changes: only this file writes /pictures, and it
+        // bumps changes whenever it does. Loop only, like everything here.
+        std::vector<Held> heldCache;
+        uint32_t heldGeneration = 0;
+        bool heldValid = false;
+
+        std::vector<Held> held() {
+            const uint32_t gen = changes; // before reading, so a change during it reads again next time
+            if (heldValid && gen == heldGeneration) return heldCache;
             std::vector<Held> out;
-            File dir = LittleFS.open(DIR);
-            if (!dir || !dir.isDirectory()) return out;
-            for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
-                const String name = f.name(); // just the name in this core
-                if (validHash(name)) out.push_back({name, f.size(), withTimes ? f.getLastWrite() : 0});
+            DIR *d = opendir(vfs(FOLDER).c_str());
+            if (!d) return out;
+            while (struct dirent *e = readdir(d)) {
+                const String name = e->d_name;
+                struct stat st;
+                if (!validHash(name) || stat(vfs(path(name)).c_str(), &st) != 0) continue;
+                out.push_back({name, (size_t) st.st_size, st.st_mtime});
             }
+            closedir(d);
+            heldCache = out;
+            heldGeneration = gen;
+            heldValid = true;
             return out;
         }
 
@@ -131,7 +147,7 @@ namespace pictures {
         // are free. False if that isn't enough.
         bool makeRoom(size_t need, const std::vector<String> &inUse) {
             if (freeBytes() >= need) return true;
-            std::vector<Held> spare = held(true);
+            std::vector<Held> spare = held();
             spare.erase(std::remove_if(spare.begin(), spare.end(), [&](const Held &h) { return used(h.hash, inUse); }), spare.end());
             std::sort(spare.begin(), spare.end(), [](const Held &a, const Held &b) { return a.written < b.written; });
             for (const Held &h : spare) {
@@ -215,7 +231,7 @@ namespace pictures {
         return true;
     }
 
-    String path(const String &hash) { return String(DIR) + "/" + hash; }
+    String path(const String &hash) { return String(FOLDER) + "/" + hash; }
 
     bool has(const String &hash) { return validHash(hash) && orbit::mountFiles() && exists(path(hash)); }
 
@@ -242,7 +258,7 @@ namespace pictures {
                                  String((length + SLACK + RESERVE) / 1024) + " KB needed (" + String(RESERVE / 1024) +
                                  " KB is kept for drawings and clock faces)");
         }
-        LittleFS.mkdir(DIR);
+        LittleFS.mkdir(FOLDER);
         up.fd = open(vfs(PARTIAL).c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
         if (up.fd < 0) return fail(500, "couldn't create the picture's file (errno " + String(errno) + ")");
         mbedtls_sha256_starts_ret(&up.sha, 0);
@@ -291,9 +307,9 @@ namespace pictures {
         }
         if (!up.status && !up.held) {
             if (exists(path(up.hash))) LittleFS.remove(path(up.hash));
+            changes++; // the store changed even if the rename fails
             if (!LittleFS.rename(PARTIAL, path(up.hash))) fail(500, "couldn't store the picture's file");
             else {
-                changes++;
                 spent(up.length);
                 Serial.printf("Pictures: stored %s (%s, %u KB)\n", up.hash.c_str(), format, (unsigned) (up.length / 1024));
             }

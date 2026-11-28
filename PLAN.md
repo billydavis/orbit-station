@@ -793,8 +793,13 @@ stored on the board, at almost no cost.
    LittleFS used/total and files, partitions, under `health::pause`), and the
    Stored tab. Done (page now 6.9 KB gzipped); needs checking on the board.
    - The file walk uses `readdir` + `stat`: `File::openNextFile()` opens every
-     file, and took 1.8 s for 15 files (GET /pictures still does); this takes
-     0.6 s. The whole endpoint is about 1 s, on demand only.
+     file, and took 1.8 s for 15 files; this takes 0.6 s. The whole endpoint
+     is about 1 s, on demand only.
+   - GET /pictures got the same fix, plus a cache: the store's list is kept
+     until `changes` moves (only Pictures.cpp writes /pictures, and every
+     write bumps it, a failed replace included). 40 ms once read, about
+     0.85 s to read again after an upload or delete. Checked with a test
+     upload and delete.
    - Free space is the picture store's kept-up-to-date figure
      (`pictures::knownFreeBytes()`), not `LittleFS.usedBytes()`.
    - Which pictures are in use comes from `/screens`, not GET /pictures.
