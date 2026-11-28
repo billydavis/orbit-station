@@ -768,7 +768,7 @@ uses is never removed.
    re-encoded as GIF (a small encoder such as gifenc), refused over 1 MB
    with a hint to shorten or simplify it. `ScreenPreview` tiles play them.
 
-### Web page (in progress)
+### Web page (board done)
 
 The board's own page at `/`: a landing page, the API reference, and what's
 stored on the board, at almost no cost.
@@ -801,6 +801,13 @@ stored on the board, at almost no cost.
 3. The API tab (hand-written reference, try-it for GETs, controls list from
    live `/capabilities`), and the README's endpoint tables slimmed to point
    at it. Rule from then on: a new endpoint updates `web/index.html`.
+   Done (page now 12.4 KB gzipped); needs checking on the board.
+   - Endpoints and controls are data in the page's script (`EP`, `CTL`),
+     rendered with a curl line using the board's own address; live params
+     are marked. Only controls `/capabilities` lists are shown, so a build
+     without one doesn't document it; one missing from `CTL` still appears.
+   - Try it is GET only, so the page can never change the board.
+   - The rule is in CLAUDE.md ("The web page documents the API").
 
 ## Open decisions
 

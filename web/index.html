@@ -68,6 +68,29 @@ details { margin-top: 12px; } summary { cursor: pointer; color: var(--dim); font
 button { background: var(--line); color: var(--text); border: 0; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 button:hover { background: #33364a; }
 .thumb { display: block; width: 120px; height: 120px; border-radius: 50%; margin-top: 6px; background: #000; }
+.ep { border-bottom: 1px solid var(--line); }
+.ep:last-child { border-bottom: 0; }
+.ep > summary { list-style: none; display: flex; gap: 10px; align-items: baseline; padding: 9px 12px; color: var(--text); font-size: 14px; }
+.ep > summary::-webkit-details-marker { display: none; }
+.ep > summary:hover { background: #1b1c24; }
+.ep[open] > summary { background: #1b1c24; }
+.verb { font: 600 11px var(--mono); padding: 2px 0; width: 52px; text-align: center; border-radius: 4px; flex: none; }
+.GET { background: #12343b; color: var(--accent); } .POST { background: #123b2a; color: var(--good); }
+.PUT { background: #3b2f12; color: var(--warn); } .DELETE { background: #3b1717; color: var(--bad); }
+.path { font-family: var(--mono); font-size: 13px; }
+.ep .sum { color: var(--dim); font-size: 13px; margin-left: auto; text-align: right; }
+.ep .body { padding: 4px 14px 14px 74px; font-size: 14px; }
+.ep .body p { margin: 8px 0; }
+pre { background: #0a0b0e; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font: 12px/1.5 var(--mono); overflow: auto; max-height: 420px; margin: 8px 0; white-space: pre-wrap; word-break: break-word; }
+code { font: 12.5px var(--mono); background: #0a0b0e; padding: 1px 5px; border-radius: 4px; }
+.try { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.try select { background: var(--line); color: var(--text); border: 0; border-radius: 6px; padding: 3px 6px; font: inherit; font-size: 12px; }
+.intro { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.intro .stat { font-size: 14px; } .intro .stat p { margin: 4px 0 0; color: var(--dim); font-size: 13px; }
+.ctl-name { font-family: var(--mono); font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .chips code { font-size: 12px; }
+.live { color: var(--warn); font-size: 11px; margin-left: 4px; }
+@media (max-width: 820px) { .ep .sum { display: none; } .ep .body { padding-left: 14px; } }
 .bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; } .bar h2 { margin: 0; } .bar button { margin-left: auto; }
 @media (max-width: 820px) { .screens { grid-template-columns: repeat(2, 1fr); } nav { margin-left: 0; width: 100%; } }
 </style>
@@ -102,17 +125,30 @@ button:hover { background: #33364a; }
   </section>
 
   <section id="api" hidden>
-    <h2>Endpoints</h2>
-    <p>The full reference is coming to this page. Until then, the raw JSON:</p>
-    <div class="links">
-      <a href="/orbit/api/v1/screens">/orbit/api/v1/screens</a>
-      <a href="/orbit/api/v1/capabilities">/orbit/api/v1/capabilities</a>
-      <a href="/orbit/api/v1/pictures">/orbit/api/v1/pictures</a>
-      <a href="/api/v1/system">/api/v1/system</a>
-      <a href="/api/v1/settings">/api/v1/settings</a>
-      <a href="/api/v1/makapix">/api/v1/makapix</a>
-      <a href="/api/v1/log">/api/v1/log</a>
+    <h2>The basics</h2>
+    <div class="intro">
+      <div class="stat"><b>JSON over HTTP, no login</b><p>Anyone on the network can call it. Base address: <code id="base"></code>.
+        Errors are <code>{"error": "..."}</code> with a 4xx or 5xx status; a bad write changes nothing.</p></div>
+      <div class="stat"><b>Screens are 0-4 in the API</b><p>Screen 1 is <code>0</code>, screen 5 is <code>4</code>.
+        Each shows one control: <code>{"control": "...", "params": {...}}</code>. A write replaces the whole config; it isn't merged.</p></div>
+      <div class="stat"><b>Colours</b><p>RGB565 integers, 0-65535 (<code>#RRGGBB</code> → <code>((R&gt;&gt;3)&lt;&lt;11) | ((G&gt;&gt;2)&lt;&lt;5) | (B&gt;&gt;3)</code>),
+        or a name such as <code>cyan</code>, <code>orange</code>. GET always reports the integer.</p></div>
+      <div class="stat"><b>Settings are saved, live values aren't</b><p>A screen's settings survive a restart. Values a client keeps sending
+        (marked <span class="live">live</span> below) are never written to flash, so sending them every few seconds is fine.</p></div>
     </div>
+
+    <h2>Screens</h2>
+    <div class="box" id="epScreens"></div>
+    <h2>Pictures and clock faces</h2>
+    <div class="box" id="epFiles"></div>
+    <h2>Board</h2>
+    <div class="box" id="epBoard"></div>
+
+    <h2>Controls in this firmware</h2>
+    <div class="box" id="controls"><table><tbody><tr><td>Loading…</td></tr></tbody></table></div>
+    <div class="stats" id="choices" style="margin-top:12px"></div>
+    <p class="note" style="margin-top:14px">The orbit-api v1 spec (shared with info-orbs' OrbIt widget) is in OrbIt Command Center's
+      <code>docs/orbit-api.md</code>; pictures and clock face files are specified in this repo's <code>docs/pictures.md</code> and <code>docs/clock-faces.md</code>.</p>
   </section>
 
   <section id="storage" hidden>
@@ -159,6 +195,7 @@ function showTab() {
   for (const a of document.querySelectorAll("nav a")) a.classList.toggle("on", a.dataset.tab === known);
   if (known === "overview") refresh();
   if (known === "storage" && !storageLoaded) loadStorage();
+  if (known === "api" && !apiLoaded) loadApi();
 }
 window.addEventListener("hashchange", showTab);
 
@@ -236,6 +273,165 @@ async function refresh() {
     $("err").style.display = "block";
   } finally {
     busy = false;
+  }
+}
+
+// ---- API reference ----
+// Endpoints: [method, path, summary, details (HTML), example body or null].
+// Keep this in step with the routes in Orbit.cpp and DeviceApi.cpp.
+const O = "/orbit/api/v1", B = "/api/v1";
+const EP = {
+  epScreens: [
+    ["GET", O + "/screens", "All five screens",
+      `<p>Each screen's <code>control</code>, <code>params</code> and <code>updatedAt</code> (the board's <code>millis()</code> at the last write; <code>0</code> after a restart).</p>`],
+    ["GET", O + "/screens/{n}", "One screen", `<p>The same shape as one entry above. <code>404</code> outside 0-4.</p>`],
+    ["POST", O + "/screens/{n}", "Set one screen",
+      `<p>Replaces the screen's config (not a merge). The answer is what was applied, after checking. A <code>"warning"</code> means it shows but couldn't be saved.</p>
+       <p><code>400</code> unknown control or bad param, <code>501</code> a control this firmware doesn't have.</p>`,
+      {control: "time", params: {showDate: true, showDay: true}}],
+    ["POST", O + "/screens", "Set several screens",
+      `<p>Only the screens listed change. Send <code>"control": "blank"</code> to clear one; leaving it out keeps it.</p>`,
+      {screens: [{screen: 0, control: "gauge", params: {label: "CPU", value: 42}}, {screen: 4, control: "blank"}]}],
+    ["POST", O + "/screens/{n}/refresh", "Fetch a ticker's price now",
+      `<p>Ticker screens only (<code>400</code> otherwise); skips the poll interval. No body. Each call uses one of twelvedata's 800 calls a day.</p>`],
+    ["POST", O + "/weather/preview", "Show made-up weather readings",
+      `<p>Any of <code>temperature</code>, <code>high</code>, <code>low</code>, in the board's units. Never saved; replaced by the next fetch, in about 10 minutes.</p>`,
+      {temperature: 104, high: 110, low: 98}],
+    ["GET", O + "/capabilities", "What this firmware can show",
+      `<p>Controls, screensaver effects, transitions, built-in clock faces and picture limits. Read it once on connect and offer only what's listed.</p>`],
+  ],
+  epFiles: [
+    ["GET", O + "/pictures", "The pictures the board holds",
+      `<p><code>{"pictures": [{"hash", "bytes", "inUse"}], "bytes", "roomBytes", "maxBytes"}</code>. <code>roomBytes</code> is the most the next upload can be.
+       Slow on a full store (it opens every file).</p>`],
+    ["PUT", O + "/pictures/{hash}", "Upload a picture",
+      `<p>The body is the file itself, exactly 240x240 JPEG (baseline), PNG, GIF or WebP, up to 1 MB. <code>{hash}</code> is the first 16 hex digits of its SHA-256.
+       Unused pictures are removed, oldest first, only when an upload needs the room.</p>
+       <p>The board answers nothing else while it writes (about 40-50 KB/s): upload only what it lacks, one at a time, before the screen write that lists it.
+       <code>400</code> bad file or hash, <code>413</code> over 1 MB, <code>507</code> no room.</p>`],
+    ["GET", O + "/pictures/{hash}", "A picture, as stored", `<p><code>404</code> if the board doesn't hold it.</p>`],
+    ["DELETE", O + "/pictures/{hash}", "Remove a picture", `<p><code>409</code> while a screen lists it, <code>404</code> if not held.</p>`],
+    ["PUT", O + "/screens/{n}/clock-face", "Upload a clock face file",
+      `<p>The clock face JSON from Command Center's builder, up to 256 KB, stored as that screen's only face.
+       Answer: <code>{"screen", "clockFaceHash", "bytes", "shown"}</code>. Send it only when the screen's <code>clockFaceHeld</code> differs.</p>`],
+  ],
+  epBoard: [
+    ["GET", B + "/system", "Address, WiFi, memory, firmware",
+      `<p>Includes <code>largestFreeBlock</code> (HTTPS needs about 17 KB in one piece), the last restart's reason, and <code>firmwareElfSha</code> for matching a crash to its build.</p>`],
+    ["GET", B + "/settings", "Timezone, units, weather location, API keys",
+      `<p>The keys are reported masked.</p>`],
+    ["POST", B + "/settings", "Change settings",
+      `<p>Any of <code>timezone</code> (an IANA name or a POSIX rule), <code>units</code> (<code>metric</code> or <code>imperial</code>), <code>weatherLocation</code>,
+       <code>weatherApiKey</code> (Visual Crossing), <code>tickerApiKey</code> (twelvedata). <code>""</code> clears one. Only what changed is written.</p>`,
+      {timezone: "America/Chicago", units: "imperial", weatherLocation: "London, UK"}],
+    ["GET", B + "/log", "Recent events", `<p>The last few dozen, oldest first: restarts and why, failed fetches, warnings.</p>`],
+    ["GET", B + "/storage", "What's stored, by name and size",
+      `<p>NVS namespaces and keys, LittleFS files and space, flash partitions. Never values. Takes about a second.</p>`],
+    ["GET", B + "/makapix", "Makapix Club pairing", `<p>The state, and the code to register at makapix.club while pairing.</p>`],
+    ["POST", B + "/makapix/forget", "Forget the Makapix pairing", `<p>The next makapix screen pairs again with a new code.</p>`],
+    ["GET", B + "/capabilities", "Widgets (for info-orbs clients)", `<p>OrbIt's entry holds the same lists as <code>${O}/capabilities</code>.</p>`],
+  ],
+};
+
+// Controls: summary, then params as [name, default, meaning, live?].
+const CTL = {
+  blank: ["Nothing", []],
+  time: ["Digital time", [["showDate", "false", "date under the time"], ["showDay", "false", "weekday above it"], ["format24Hour", "false", "24-hour clock"]]],
+  analogClock: ["A clock face with hands", [["clockFace", "classic", "a built-in face (see below)"], ["clockFaceHash", '""', "show the uploaded file with this hash"],
+    ["background, tickColor, hourColor, minuteColor, secondColor", "", "colours"], ["seconds", "true", "second hand"], ["motion", "tick", "or sweep"],
+    ["secondsRing", "false", "ring filling with the seconds"], ["timeZone", '""', "IANA name; \"\" for the board's"], ["zone2", '""', "a second timezone's 24-hour hand"]]],
+  gauge: ["A ring or dial for any value", [["value", "0", "the reading", true], ["min, max", "0, 100", "the range"], ["label", "", "under the value"],
+    ["style", "ring", "speedometer, instrument"], ["color, trackColor", "cyan, dark grey", "colours"]]],
+  sysMonitor: ["CPU, GPU, RAM and drive at a glance", [["cpu, gpu, ram", "0", "percent", true], ["cpuTemp, gpuTemp, ssdTemp", "0", "°C", true],
+    ["ramTotal", "0", "GB, beside RAM's label", true], ["center", "auto", "cpu, cpuTemp, gpu, gpuTemp, ram, ssdTemp or none"]]],
+  countdown: ["A timer that flashes TIME'S UP", [["action", "", "set, pause, resume, restart, stop (stop puts back what was there)"],
+    ["durationSeconds", "", "for set"], ["label, color", "", "for set"]], "Never saved: after a restart the screen shows what it had before."],
+  weather: ["Visual Crossing weather (needs weatherApiKey)", [["element", "", "icon, temperature or condition (required)"], ["location", '""', "\"\" for the board's weatherLocation"],
+    ["showHighLow", "true", "temperature only"], ["showCity", "", "true when location is given"], ["color, background, highColor, lowColor, cityColor", "", "colours"]]],
+  ticker: ["A price card (twelvedata, needs tickerApiKey)", [["symbol", "", "e.g. AAPL, BTC/USD"], ["pollIntervalSeconds", "900", "at least 300"]]],
+  custom: ["Your own drawing", [["data", "", "a string (wrapped text) or a list of text, line, rectangle, triangle, circle, arc and character elements"],
+    ["background", "black", "colour name"], ["label, color, labelColor", "", "colour names"], ["overlay", "false", "draw over the last drawing; not saved"]],
+    "Saved in its own file, only when it changes."],
+  screensaver: ["A decorative animation", [["effect", "asteroids", "an effect below, or cycle"], ["color", "", "tints it"], ["cycleSeconds", "300", "for cycle, 30-86400"]]],
+  makapix: ["Pixel art from Makapix Club", [["channel", "all", "promoted, user, by_user, hashtag, reactions"], ["user", "", "handle, for by_user and reactions"],
+    ["hashtag", "", "without the #"], ["sort", "random", "server_order, created_at"], ["changeSeconds", "120", "10-86400"],
+    ["fit", "crisp", "or fill"], ["transition", "random", "none, or a transition below"]], "The first makapix screen shows a code to register the board at makapix.club."],
+  claudeUsage: ["Claude session and weekly limit use", [["session, week", "", "percent used", true], ["sessionResetsAt, weekResetsAt", "", "Unix seconds", true],
+    ["style", "pace", "orbit, tanks"], ["animate", "true", "move while usage changes"]]],
+  picture: ["Your own pictures, one or a slideshow", [["pictures", "[]", "hashes, in order, up to 24 (upload them first)"], ["seconds", "30", "each, 5-86400"],
+    ["order", "list", "or shuffle"], ["transition", "random", "none, or a transition below"]], "GET adds picturesMissing: listed but not on the board."],
+};
+
+function curl(m, path, body) {
+  const url = location.origin + path;
+  if (m === "GET") return `curl ${url}`;
+  if (m === "PUT" && path.includes("pictures")) return `curl -X PUT --data-binary @picture.jpg ${url}`;
+  if (m === "PUT") return `curl -X PUT -H "Content-Type: application/json" --data-binary @face.json ${url}`;
+  if (!body) return `curl -X ${m} ${url}`;
+  return `curl -X ${m} ${url} \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(body)}'`;
+}
+
+function renderEndpoints() {
+  for (const [id, list] of Object.entries(EP)) {
+    $(id).innerHTML = list.map(([m, path, sum, more, body], i) => {
+      const shown = path.replace("{n}", "0");
+      const tryable = m === "GET" && !path.includes("{hash}");
+      const pick = path.includes("{n}") ? `<select data-n>${[1, 2, 3, 4, 5].map(k => `<option value="${k - 1}">screen ${k} (n=${k - 1})</option>`).join("")}</select>` : "";
+      return `<details class="ep"><summary><span class="verb ${m}">${m}</span><span class="path">${esc(path)}</span><span class="sum">${sum}</span></summary>
+        <div class="body">${more}${body ? `<pre>${esc(JSON.stringify(body, null, 1).replace(/\n\s*/g, " "))}</pre>` : ""}
+        <pre>${esc(curl(m, shown, body))}</pre>
+        ${tryable ? `<div class="try">${pick}<button data-try="${esc(path)}">Try it</button></div><pre data-out hidden></pre>` : ""}</div></details>`;
+    }).join("");
+  }
+}
+
+// Try it: GETs only, so nothing on the board changes.
+document.addEventListener("click", async e => {
+  const path = e.target.dataset && e.target.dataset.try;
+  if (!path) return;
+  const wrap = e.target.closest(".body"), out = wrap.querySelector("[data-out]"), n = wrap.querySelector("[data-n]");
+  const url = path.replace("{n}", n ? n.value : "0");
+  out.hidden = false;
+  out.textContent = "GET " + url + " …";
+  try {
+    const r = await fetch(url, {cache: "no-store"});
+    const text = await r.text();
+    let shown = text;
+    try { shown = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+    out.textContent = `${r.status} ${r.statusText}\n` + (shown.length > 20000 ? shown.slice(0, 20000) + "\n…" : shown);
+  } catch (err) {
+    out.textContent = "Failed: " + err.message;
+  }
+});
+
+function renderControls(caps) {
+  const built = caps.controls || Object.keys(CTL);
+  $("controls").innerHTML = `<table><tbody>` + built.map(name => {
+    const [sum, params, note] = CTL[name] || ["Not described on this page", []];
+    const rows = params.map(([k, d, what, live]) =>
+      `<div><code>${esc(k)}</code>${d ? ` <span style="color:var(--dim)">= ${esc(d)}</span>` : ""} ${esc(what)}${live ? `<span class="live">live</span>` : ""}</div>`).join("");
+    return `<tr><td style="width:150px"><span class="ctl-name">${name}</span></td><td>${esc(sum)}<div style="font-size:13px;margin-top:4px">${rows}</div>
+      ${note ? `<div class="note" style="margin:4px 0 0">${esc(note)}</div>` : ""}</td></tr>`;
+  }).join("") + `</tbody></table>`;
+  const chips = list => `<div class="chips">${(list || []).map(x => `<code>${esc(x)}</code>`).join("")}</div>`;
+  $("choices").innerHTML = [
+    caps.screensaverEffects && `<div class="stat"><div class="k">Screensaver effects</div>${chips(caps.screensaverEffects)}</div>`,
+    caps.transitions && `<div class="stat"><div class="k">Transitions</div>${chips(caps.transitions)}</div>`,
+    caps.clockFaces && `<div class="stat"><div class="k">Built-in clock faces</div>${chips(caps.clockFaces.builtIn)}</div>`,
+    caps.pictures && `<div class="stat"><div class="k">Pictures</div><div class="n">${caps.pictures.width}x${caps.pictures.height}, up to ${kb(caps.pictures.maxBytes)}</div>${chips(caps.pictures.formats)}</div>`,
+  ].filter(Boolean).join("");
+}
+
+let apiLoaded = false;
+async function loadApi() {
+  apiLoaded = true;
+  $("base").textContent = location.origin;
+  renderEndpoints();
+  try {
+    renderControls(await get(O + "/capabilities"));
+  } catch (e) {
+    apiLoaded = false;
+    renderControls({});
   }
 }
 

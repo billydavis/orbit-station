@@ -50,6 +50,7 @@ Pins are in `src/pins.h`: SCLK 12, MOSI 11, DC 13, RST 14 shared, CS 10, 9, 8, 1
 ## Rules that are easy to break
 
 - **Controls save settings, never live data.** The layout is written to NVS when its saved form changes, and clients can feed values every few seconds. For every new control or param, decide up front what's a setting (saved) and what's live (a gauge's `value`, readings, prices, timestamps), and remove live fields in the control's `stripLive()`. It must restore sensibly with them missing. Check that value-only updates don't print `OrbIt: saved layout to NVS`.
+- **The web page documents the API.** A new or changed endpoint, control or param updates `EP`/`CTL` in `web/index.html` (mark live params), and a new NVS key or LittleFS file gets a label in its Stored tab (`NVS_KEYS`, `describeFile`). Secret keys are flagged there and never sent.
 - **Keep large payloads out of NVS** (about 8 KB spare). Drawings go in LittleFS files, written only when they change.
 - **Internal RAM is the tight resource.** Allocations over 256 bytes go to PSRAM; TLS needs about 17 KB in one internal block per connection. Watch `largestFreeBlock` in `/api/v1/system`.
 - **Don't block the Arduino loop.** It's on a 5 s hardware watchdog; long work needs a background task or `health::pause`.
