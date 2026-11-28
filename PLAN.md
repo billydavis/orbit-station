@@ -768,6 +768,33 @@ uses is never removed.
    re-encoded as GIF (a small encoder such as gifenc), refused over 1 MB
    with a hint to shorten or simplify it. `ScreenPreview` tiles play them.
 
+### Web page (in progress)
+
+The board's own page at `/`: a landing page, the API reference, and what's
+stored on the board, at almost no cost.
+
+**Decided (2026-11-28):**
+- One static file, `web/index.html` (inline CSS and JS, no outside
+  libraries or fonts: the network may have no internet). `scripts/web_page.py`
+  gzips it into `src/core/WebPage.cpp` (gitignored) on every build; the board
+  sends those bytes from flash with `Content-Encoding: gzip` and an ETag, so
+  it costs no heap, and browsers re-check it with a 304.
+- The browser fills it in from the existing JSON endpoints, one request at a
+  time, refreshing every 10 s only while the Overview tab is showing.
+- Tabs: Overview, API, Stored.
+- The page has no login, like the API: the storage view never shows key or
+  token values, only whether they're set.
+- Picture thumbnails in the storage view load only when clicked.
+
+**Phases:**
+1. Build step, flash serving, Overview tab (screens 1-5, board stats, recent
+   events). Done, 4.5 KB gzipped; needs checking on the board.
+2. `GET /api/v1/storage` (read-only: NVS stats and namespace/key sizes,
+   LittleFS used/total and files, under `health::pause`), and the Stored tab.
+3. The API tab (hand-written reference, try-it for GETs, controls list from
+   live `/capabilities`), and the README's endpoint tables slimmed to point
+   at it. Rule from then on: a new endpoint updates `web/index.html`.
+
 ## Open decisions
 
 - None right now.

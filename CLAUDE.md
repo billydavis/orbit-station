@@ -44,6 +44,7 @@ Pins are in `src/pins.h`: SCLK 12, MOSI 11, DC 13, RST 14 shared, CS 10, 9, 8, 1
 - `src/makapix/`: Makapix Club player client (HTTPS), and decoders for PNG, GIF, WebP and BMP into PSRAM.
 - `src/data/Feeds`: weather and ticker fetching.
 - `src/net/`: WiFi, setup hotspot, access point fallback, OTA, recovery. `net::HttpsTurn` makes HTTPS connections take turns.
+- `web/index.html`: the board's page at `/`. Static, one file, no outside libraries; `scripts/web_page.py` gzips it into `src/core/WebPage.cpp` (gitignored) and the browser fills it in from the JSON API.
 - `src/core/`: `Health` (task heartbeats, watchdog, restart reasons, memory watch, event log at `/api/v1/log`) and `Settings`.
 
 ## Rules that are easy to break

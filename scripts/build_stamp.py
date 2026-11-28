@@ -25,7 +25,7 @@ from pathlib import Path
 Import("env")  # noqa: F821 (provided by PlatformIO)
 
 KEEP = 20
-SOURCE_DIRS = ("src", "lib", "include", "scripts", "assets", "fonts", "images")
+SOURCE_DIRS = ("src", "lib", "include", "scripts", "assets", "fonts", "images", "web")
 
 project = Path(env.subst("$PROJECT_DIR"))  # noqa: F821
 

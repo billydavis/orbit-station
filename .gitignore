@@ -5,4 +5,5 @@
 *.bin
 *.elf
 src/core/BuildStamp.cpp
+src/core/WebPage.cpp
 builds/

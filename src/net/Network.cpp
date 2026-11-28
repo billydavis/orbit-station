@@ -1,5 +1,5 @@
 #include "Network.h"
-#include "core/BuildStamp.h"
+#include "core/WebPage.h"
 #include "core/Health.h"
 #include "core/TimeKeeper.h"
 #include <ArduinoOTA.h>
@@ -43,23 +43,17 @@ namespace net {
             portEXIT_CRITICAL(&statusLock);
         }
 
+        // The page (web/index.html) is static and gzipped in flash: it's sent
+        // straight from there, and the browser fills it in from the JSON API.
         void handleRoot() {
-            Status s = status();
-            String html;
-            html.reserve(600);
-            html += F("<!doctype html><html><head><meta charset=utf-8>"
-                      "<meta name=viewport content='width=device-width,initial-scale=1'>"
-                      "<title>Orbit Station</title></head><body style='font-family:sans-serif'>"
-                      "<h1>Orbit Station</h1><ul>");
-            html += String("<li>Firmware " ORBIT_STATION_VERSION " (built ") + BUILD_STAMP + ", " + BUILD_COMMIT + ")</li>";
-            html += "<li>Address " + String(s.ip) + " (" + s.hostname + ".local)</li>";
-            html += "<li>WiFi " + String(s.ssid) + ", signal " + String(WiFi.RSSI()) + " dBm</li>";
-            html += "<li>Up " + String(millis() / 1000) + " s</li>";
-            html += "<li>Free memory " + String(ESP.getFreeHeap() / 1024) + " KB, PSRAM " + String(ESP.getFreePsram() / 1024) + " KB</li>";
-            html += F("</ul><p>API: <a href='/orbit/api/v1/screens'>/orbit/api/v1/screens</a>, "
-                      "<a href='/api/v1/system'>/api/v1/system</a>, <a href='/api/v1/settings'>/api/v1/settings</a></p>"
-                      "</body></html>");
-            web.send(200, "text/html", html);
+            web.sendHeader("ETag", WEB_PAGE_ETAG);
+            web.sendHeader("Cache-Control", "no-cache"); // keep it, but check the ETag each time
+            if (web.header("If-None-Match") == WEB_PAGE_ETAG) {
+                web.send(304);
+                return;
+            }
+            web.sendHeader("Content-Encoding", "gzip");
+            web.send_P(200, "text/html; charset=utf-8", (const char *) WEB_PAGE_GZ, WEB_PAGE_GZ_LEN);
         }
 
         void startServices() {
@@ -270,6 +264,8 @@ namespace net {
         wm.setBreakAfterConfig(true);
 
         web.on("/", HTTP_GET, handleRoot);
+        static const char *collect[] = {"If-None-Match"};
+        web.collectHeaders(collect, 1);
 
         // Log why the router turned us away; the setup page only says "failed".
         WiFi.onEvent(

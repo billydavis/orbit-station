@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Orbit Station</title>
+<!--
+  The board's own page, gzipped into the firmware by scripts/web_page.py.
+  It is static: everything on it comes from the board's JSON endpoints,
+  fetched by the browser, so the board does no work to build it.
+  Keep it to this one file, with no outside libraries or fonts: the board
+  may be on a network with no internet.
+-->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23111216'/%3E%3Cellipse cx='256' cy='256' rx='196' ry='118' transform='rotate(-18 256 256)' fill='none' stroke='%2322D3EE' stroke-width='16'/%3E%3Ccircle cx='256' cy='256' r='68' fill='%23F4F4F5'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0d0e12; --panel: #16171d; --line: #262833; --text: #e8e8ec; --dim: #9294a0;
+  --accent: #22d3ee; --warn: #fbbf24; --bad: #f87171; --good: #34d399;
+  --s1: #f87171; --s2: #e879f9; --s3: #fbbf24; --s4: #34d399; --s5: #60a5fa;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+header { display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header svg { width: 40px; height: 40px; flex: none; }
+header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+header .sub { color: var(--dim); font-size: 13px; }
+nav { margin-left: auto; display: flex; gap: 4px; }
+nav a { color: var(--dim); text-decoration: none; padding: 6px 12px; border-radius: 6px; }
+nav a:hover { color: var(--text); }
+nav a.on { color: var(--text); background: var(--panel); }
+main { max-width: 1060px; margin: 0 auto; padding: 22px 24px 48px; }
+h2 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); margin: 28px 0 10px; }
+h2:first-child { margin-top: 0; }
+.screens { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.screen { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.screen .dot { width: 44px; height: 44px; border-radius: 50%; border: 3px solid currentColor; display: grid; place-items: center; font-weight: 700; margin-bottom: 10px; }
+.screen .ctl { font-family: var(--mono); font-size: 14px; color: var(--text); }
+.screen .params { color: var(--dim); font-size: 12px; margin-top: 4px; word-break: break-word; }
+.screen .age { color: var(--dim); font-size: 12px; margin-top: 8px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.stat { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.stat .k { color: var(--dim); font-size: 12px; }
+.stat .v { font-size: 20px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.stat .n { color: var(--dim); font-size: 12px; margin-top: 2px; }
+.meter { height: 4px; background: var(--line); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.warn { color: var(--warn); } .bad { color: var(--bad); } .good { color: var(--good); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td, th { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 500; }
+td.t { color: var(--dim); white-space: nowrap; font-family: var(--mono); font-size: 12px; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.foot { color: var(--dim); font-size: 12px; margin-top: 28px; display: flex; gap: 16px; flex-wrap: wrap; }
+.err { background: #3a1d1d; border: 1px solid #5c2b2b; color: #fecaca; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; display: none; }
+.links a { font-family: var(--mono); font-size: 13px; display: block; padding: 4px 0; }
+[hidden] { display: none !important; }
+@media (max-width: 820px) { .screens { grid-template-columns: repeat(2, 1fr); } nav { margin-left: 0; width: 100%; } }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" fill="#111216"/><ellipse cx="256" cy="256" rx="196" ry="118" transform="rotate(-18 256 256)" fill="none" stroke="#22D3EE" stroke-width="16"/><circle cx="256" cy="256" r="68" fill="#F4F4F5"/><circle cx="375.4" cy="137.5" r="30" fill="#E879F9" stroke="#111216" stroke-width="9"/><circle cx="433.4" cy="264.1" r="30" fill="#FBBF24" stroke="#111216" stroke-width="9"/><circle cx="246.3" cy="379.5" r="30" fill="#34D399" stroke="#111216" stroke-width="9"/><circle cx="72.6" cy="324.2" r="30" fill="#60A5FA" stroke="#111216" stroke-width="9"/><circle cx="152.4" cy="174.6" r="30" fill="#F87171" stroke="#111216" stroke-width="9"/></svg>
+  <div>
+    <h1 id="name">Orbit Station</h1>
+    <div class="sub" id="fw">&nbsp;</div>
+  </div>
+  <nav>
+    <a href="#overview" data-tab="overview">Overview</a>
+    <a href="#api" data-tab="api">API</a>
+    <a href="#storage" data-tab="storage">Stored</a>
+  </nav>
+</header>
+<main>
+  <div class="err" id="err"></div>
+
+  <section id="overview">
+    <h2>Screens</h2>
+    <div class="screens" id="screens"></div>
+
+    <h2>Board</h2>
+    <div class="stats" id="stats"></div>
+
+    <h2>Recent events</h2>
+    <div class="box"><table><tbody id="log"></tbody></table></div>
+
+    <div class="foot"><span id="updated"></span><span id="elf"></span></div>
+  </section>
+
+  <section id="api" hidden>
+    <h2>Endpoints</h2>
+    <p>The full reference is coming to this page. Until then, the raw JSON:</p>
+    <div class="links">
+      <a href="/orbit/api/v1/screens">/orbit/api/v1/screens</a>
+      <a href="/orbit/api/v1/capabilities">/orbit/api/v1/capabilities</a>
+      <a href="/orbit/api/v1/pictures">/orbit/api/v1/pictures</a>
+      <a href="/api/v1/system">/api/v1/system</a>
+      <a href="/api/v1/settings">/api/v1/settings</a>
+      <a href="/api/v1/makapix">/api/v1/makapix</a>
+      <a href="/api/v1/log">/api/v1/log</a>
+    </div>
+  </section>
+
+  <section id="storage" hidden>
+    <h2>Stored on the device</h2>
+    <p>Coming next: what the board keeps in NVS and LittleFS.</p>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"})[c]);
+const kb = b => b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.round(b / 1024) + " KB";
+const COLORS = ["--s1", "--s2", "--s3", "--s4", "--s5"];
+
+function ago(s) {
+  if (s < 60) return Math.round(s) + " s";
+  if (s < 3600) return Math.round(s / 60) + " min";
+  if (s < 86400) return (s / 3600).toFixed(1) + " h";
+  return (s / 86400).toFixed(1) + " days";
+}
+
+async function get(path) {
+  const r = await fetch(path, {cache: "no-store"});
+  if (!r.ok) throw new Error(path + ": HTTP " + r.status);
+  return r.json();
+}
+
+// ---- Tabs ----
+function showTab() {
+  const tab = (location.hash || "#overview").slice(1);
+  const known = ["overview", "api", "storage"].includes(tab) ? tab : "overview";
+  for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== known;
+  for (const a of document.querySelectorAll("nav a")) a.classList.toggle("on", a.dataset.tab === known);
+  if (known === "overview") refresh();
+}
+window.addEventListener("hashchange", showTab);
+
+// ---- Overview ----
+// A short summary of a control's settings. Big or live params (drawings,
+// readings) are left out; the API tab shows everything.
+const SKIP = new Set(["elements", "drawing", "readings", "pictures", "face"]);
+function summary(params) {
+  const parts = [];
+  for (const [k, v] of Object.entries(params || {})) {
+    if (SKIP.has(k) || v === null || typeof v === "object") continue;
+    parts.push(k + ": " + (typeof v === "string" && v.length > 24 ? v.slice(0, 22) + "…" : v));
+    if (parts.length === 4) break;
+  }
+  return parts.join(", ");
+}
+
+function renderScreens(list, uptime) {
+  $("screens").innerHTML = list.map(s => {
+    const age = s.updatedAt ? "set " + ago(uptime - s.updatedAt / 1000) + " ago" : "restored at boot";
+    return `<div class="screen" style="color:var(${COLORS[s.screen]})">
+      <div class="dot">${s.screen + 1}</div>
+      <div class="ctl">${esc(s.control)}</div>
+      <div class="params">${esc(summary(s.params)) || "&nbsp;"}</div>
+      <div class="age">${age}</div></div>`;
+  }).join("");
+}
+
+function stat(k, v, n, cls, fraction) {
+  const m = fraction === undefined ? "" : `<div class="meter"><i style="width:${Math.max(2, Math.min(100, fraction * 100))}%"></i></div>`;
+  return `<div class="stat"><div class="k">${k}</div><div class="v ${cls || ""}">${v}</div><div class="n">${n || "&nbsp;"}</div>${m}</div>`;
+}
+
+function renderStats(s) {
+  const rssi = s.rssi, q = rssi >= -60 ? ["good", "good"] : rssi >= -72 ? ["fair", "warn"] : ["weak", "bad"];
+  // TLS needs about 17 KB in one internal block per connection.
+  const block = s.largestFreeBlock, blockCls = block < 20480 ? "bad" : block < 32768 ? "warn" : "";
+  const normal = /^(power on|software|reset pin|flashing)/i.test(s.lastRestart || "");
+  $("stats").innerHTML = [
+    stat("Up", ago(s.uptimeSeconds)),
+    stat("WiFi", rssi + " dBm", esc(s.ssid) + ", " + q[0], q[1]),
+    stat("Internal RAM free", kb(s.freeHeap), "lowest " + kb(s.minFreeHeap)),
+    stat("Largest internal block", kb(block), "lowest " + kb(s.lowestLargestFreeBlock), blockCls),
+    stat("PSRAM free", kb(s.freePsram), "of 8 MB, lowest " + kb(s.minFreePsram), "", s.freePsram / 8388608),
+    stat("Last restart", esc(s.lastRestart || "?"), esc(s.lastRestartDetail || ""), normal ? "" : "warn"),
+  ].join("");
+}
+
+function renderLog(events) {
+  const rows = events.slice(-15).reverse().map(e =>
+    `<tr><td class="t">${esc(e.time || "+" + ago(e.uptime))}</td><td>${esc(e.event)}</td></tr>`);
+  $("log").innerHTML = rows.join("") || `<tr><td>Nothing logged since boot.</td></tr>`;
+}
+
+// One request at a time: the board's web server handles them in turn anyway.
+let busy = false;
+async function refresh() {
+  if (busy || document.hidden || $("overview").hidden) return;
+  busy = true;
+  try {
+    const sys = await get("/api/v1/system");
+    const screens = await get("/orbit/api/v1/screens");
+    const log = await get("/api/v1/log");
+    $("name").textContent = sys.hostname || "Orbit Station";
+    document.title = sys.hostname || "Orbit Station";
+    $("fw").textContent = `${sys.firmware} · ${sys.firmwareCommit} · built ${sys.firmwareBuilt} · ${sys.ip}`;
+    renderScreens(screens.screens, sys.uptimeSeconds);
+    renderStats(sys);
+    renderLog(log.events || []);
+    $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+    $("elf").textContent = "ELF " + sys.firmwareElfSha;
+    $("err").style.display = "none";
+  } catch (e) {
+    $("err").textContent = "Can't reach the board: " + e.message;
+    $("err").style.display = "block";
+  } finally {
+    busy = false;
+  }
+}
+
+setInterval(refresh, 10000);
+document.addEventListener("visibilitychange", refresh);
+showTab();
+</script>
+</body>
+</html>
