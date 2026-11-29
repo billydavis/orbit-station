@@ -271,12 +271,15 @@ namespace net {
         WiFi.onEvent(
             [](arduino_event_id_t, arduino_event_info_t info) {
                 const uint8_t r = info.wifi_sta_disconnected.reason;
-                const char *why = r == 2 || r == 15 || r == 202 ? "authentication failed (password, or security type)"
-                                  : r == 201                    ? "network not found"
-                                  : r == 203                    ? "association failed"
-                                  : r == 204                    ? "handshake timed out (password, or weak signal)"
-                                  : r == 210                    ? "no network with a supported security type (WPA3-only?)"
-                                                                : "";
+                // 2 (AUTH_EXPIRE) is the router dropping a connection it had:
+                // a router restart, or a mesh node refusing the board.
+                const char *why = r == 2                ? "router dropped the connection (restarted, or a mesh node refused it)"
+                                  : r == 15 || r == 202 ? "authentication failed (password, or security type)"
+                                  : r == 201            ? "network not found"
+                                  : r == 203            ? "association failed"
+                                  : r == 204            ? "handshake timed out (password, or weak signal)"
+                                  : r == 210            ? "no network with a supported security type (WPA3-only?)"
+                                                        : "";
                 Serial.printf("Network: disconnected, reason %u %s\n", r, why);
                 if (isRefusal(r)) refusals++;
             },

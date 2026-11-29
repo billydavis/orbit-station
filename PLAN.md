@@ -259,8 +259,9 @@ Still open:
   retry found the eero and connected at 09:38:48, Makapix back 2 s later
   with each queue where it left off. No restart. Minor: screen 1 fetched
   two posts 13 s apart after reconnecting (it showed the network status
-  meanwhile, so its art was let go), and disconnect reason 2 is labelled
-  "authentication failed" though it means the router went away.
+  meanwhile, so its art was let go), and disconnect reason 2 was labelled
+  "authentication failed" though it means the router went away. Relabelled
+  (2026-11-28); it still counts as a refusal for the mesh fallback.
 - ~~A longer run to see whether the largest-block low flattens out.~~
   Covered by daily use instead of a set run.
 
@@ -593,7 +594,7 @@ written only when it changes, like drawings:
 - Optional "Try on screen n" while editing: sends a draft on a button
   press, not on every change, since each one writes the board's flash.
 
-### Picture control (board done; Command Center to do)
+### Picture control (done; Command Center cropper left)
 
 Your own pictures on a screen: photos, graphics or animated GIFs, one or a
 slideshow. info-orbs' "start" of this (the WebData widget's image element)
@@ -768,7 +769,20 @@ uses is never removed.
    re-encoded as GIF (a small encoder such as gifenc), refused over 1 MB
    with a hint to shorten or simplify it. `ScreenPreview` tiles play them.
 
-### Web page (board done)
+   Where Command Center got to (2026-11-28): 1, 3, 4 and 5 done, with these
+   differences. The picture library and its file prep are on the Rust side
+   (`pictures/library.rs`, `prepare.rs`): a still is sent as JPEG if it came
+   as a JPEG or WebP, PNG otherwise; an animated GIF stays a GIF, re-encoded
+   with only the changed part of each frame and every other frame left out
+   until it fits in 1 MB; an animated WebP becomes its first frame.
+   PictureForm reorders with earlier/later buttons, not drag. Apply asks
+   the board which pictures it holds every time (it used to trust what it
+   had sent, which the board's Clear cache broke).
+   Left: the cropper. Pictures use their middle square; there's no pan and
+   zoom, and no saved crop to redo. The board's free space isn't shown in
+   PictureForm either.
+
+### Web page (done)
 
 The board's own page at `/`: a landing page, the API reference, and what's
 stored on the board, at almost no cost.
@@ -791,7 +805,7 @@ stored on the board, at almost no cost.
    events). Done, 4.5 KB gzipped, checked on the board.
 2. `GET /api/v1/storage` (read-only: NVS stats and namespace/key sizes,
    LittleFS used/total and files, partitions, under `health::pause`), and the
-   Stored tab. Done (page now 6.9 KB gzipped); needs checking on the board.
+   Stored tab. Done (page now 6.9 KB gzipped), checked on the board.
    - The file walk uses `readdir` + `stat`: `File::openNextFile()` opens every
      file, and took 1.8 s for 15 files; this takes 0.6 s. The whole endpoint
      is about 1 s, on demand only.
@@ -821,7 +835,7 @@ stored on the board, at almost no cost.
 3. The API tab (hand-written reference, try-it for GETs, controls list from
    live `/capabilities`), and the README's endpoint tables slimmed to point
    at it. Rule from then on: a new endpoint updates `web/index.html`.
-   Done (page now 12.4 KB gzipped); needs checking on the board.
+   Done (page now 12.4 KB gzipped), checked on the board.
    - Endpoints and controls are data in the page's script (`EP`, `CTL`),
      rendered with a curl line using the board's own address; live params
      are marked. Only controls `/capabilities` lists are shown, so a build
