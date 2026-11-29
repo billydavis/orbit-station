@@ -813,7 +813,14 @@ cropper is a dialog (`PictureCropper.tsx`): a 280 px window on a 360 px
 stage, zoom on a log scale from a tenth of the picture's short side to its
 long side, and the picture kept filling the window until it's smaller than
 it. Saved crops are whole pixels, so the same crop always makes the same
-file. Left from the original list: the board's free space in PictureForm.
+file.
+
+The board's free space (2026-11-29): PictureForm shows the room on the
+orb, and how much Apply will send, from GET /pictures (asked again after
+each apply). The orb's `roomBytes` counts unused pictures as room, so any
+of those the screens are about to use is taken off it. When the pictures
+won't fit the form says so, and Apply stops before sending any instead of
+failing part way. Command Center 0.1.4.
 
 ### Web page (done)
 
