@@ -222,6 +222,22 @@ every few seconds forever does no harm.
   `docs/make_wiring.py`
 - `PLAN.md` — the build phases and what each one found on real hardware
 
+## Versions
+
+The version is on the board's page, in `GET /api/v1/system` (`firmware`) and
+at the top of the serial log. Each major feature moves the minor number.
+
+| Version | What it added |
+|---------|---------------|
+| 0.5.0 | The board's own web page: overview, API reference, what's stored, picture gallery and Clear cache |
+| 0.4.0 | The picture control: your own photos and GIFs, one or a slideshow, uploaded from OrbIt Command Center |
+| 0.3.0 | Analog clock faces: built-in faces, face files from Command Center's builder, sweep, second time zone |
+| 0.2.0 | The claudeUsage control: Claude plan usage in three styles |
+| 0.1.0 | The display core, WiFi setup and recovery, orbit-api v1 with its controls, Makapix art, transitions |
+
+Versions before 0.5.0 were numbered afterwards, by the commits each feature
+finished in; the firmware called itself 0.0.1 until then.
+
 ## Roadmap
 
 - **A custom PCB**: a carrier for the dev board with its own 3.3 V supply for

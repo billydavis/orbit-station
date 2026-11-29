@@ -47,6 +47,10 @@ Pins are in `src/pins.h`: SCLK 12, MOSI 11, DC 13, RST 14 shared, CS 10, 9, 8, 1
 - `web/index.html`: the board's page at `/`. Static, one file, no outside libraries; `scripts/web_page.py` gzips it into `src/core/WebPage.cpp` (gitignored) and the browser fills it in from the JSON API.
 - `src/core/`: `Health` (task heartbeats, watchdog, restart reasons, memory watch, event log at `/api/v1/log`) and `Settings`.
 
+## Versions
+
+`ORBIT_STATION_VERSION` in `platformio.ini`; the board reports it as `firmware` in `/api/v1/system`, on its page and at the top of the serial log, and sends it to Makapix. Bump the minor version after every major feature (a new control, a new subsystem, a new part of the web page) and the patch for a fix worth marking, in the commit that finishes it, and add a row to the README's Versions table. OrbIt Command Center keeps its own version (`package.json`, `Cargo.toml`, `tauri.conf.json` and both lock files) and bumps the same way.
+
 ## Rules that are easy to break
 
 - **Controls save settings, never live data.** The layout is written to NVS when its saved form changes, and clients can feed values every few seconds. For every new control or param, decide up front what's a setting (saved) and what's live (a gauge's `value`, readings, prices, timestamps), and remove live fields in the control's `stripLive()`. It must restore sensibly with them missing. Check that value-only updates don't print `OrbIt: saved layout to NVS`.
