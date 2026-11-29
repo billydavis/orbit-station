@@ -375,7 +375,13 @@ namespace orbit {
         JsonArrayConst list = p["pictures"];
         String message;
         if (list.size() == 0) message = "No pictures";
-        else if (s.sequence.empty()) message = s.failed.empty() ? "Waiting for pictures" : "Can't show these pictures";
+        else if (s.sequence.empty() && s.failed.empty()) {
+            // None of its pictures are on the board and nothing is on its
+            // way: the client has to send them (it shows up on its own then).
+            text::draw(spr, "Pictures not on the board", 120, 110, 13, Align::MiddleCenter, 0x7BEF, TFT_BLACK);
+            text::draw(spr, "Apply again to send them", 120, 132, 13, Align::MiddleCenter, 0x4208, TFT_BLACK);
+            return;
+        } else if (s.sequence.empty()) message = "Can't show these pictures";
         if (message.length()) {
             text::draw(spr, message, 120, 120, 13, Align::MiddleCenter, 0x7BEF, TFT_BLACK);
             return;

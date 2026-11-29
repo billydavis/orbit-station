@@ -695,6 +695,9 @@ namespace orbit {
             f.read(sig, 4);
             f.seek(0);
             const char *type = sig[0] == 0xFF ? "image/jpeg" : sig[0] == 0x89 ? "image/png" : sig[0] == 'G' ? "image/gif" : "image/webp";
+            // The name is the content's hash (checked on upload), so a
+            // picture never changes: browsers can keep it.
+            server->sendHeader("Cache-Control", "public, max-age=31536000, immutable");
             health::pause(true); // a big file over a slow link outlasts the loop watchdog
             server->streamFile(f, type);
             health::pause(false);
@@ -711,6 +714,23 @@ namespace orbit {
             }
             JsonDocument doc;
             doc["removed"] = hash;
+            sendJson(200, doc);
+        }
+
+        // DELETE .../pictures: every picture no screen lists. Clients can
+        // push them again; a screen's own pictures are never touched.
+        void handleDeleteUnusedPictures() {
+            const std::vector<String> inUse = picturesInUse();
+            JsonDocument doc;
+            health::pause(true); // many files to remove
+            pictures::removeUnused(inUse, doc.to<JsonObject>());
+            health::pause(false);
+            // Logged, so a picture that goes missing afterwards can be traced.
+            String kept;
+            for (const String &h : inUse) kept += (kept.length() ? " " : "") + h;
+            health::event("Pictures: cache cleared, removed %u (%u KB), kept %u%s%s", (unsigned) doc["removed"].size(),
+                          (unsigned) (doc["freedBytes"].as<size_t>() / 1024), (unsigned) doc["kept"].as<int>(),
+                          kept.length() ? ", in use: " : "", kept.c_str());
             sendJson(200, doc);
         }
 
@@ -811,6 +831,7 @@ namespace orbit {
         s.on(String(API_BASE) + "/capabilities", HTTP_GET, handleCapabilities);
         const String picturesUri = String(API_BASE) + "/pictures";
         s.on(picturesUri, HTTP_GET, handleGetPictures);
+        s.on(picturesUri, HTTP_DELETE, handleDeleteUnusedPictures);
         s.on(UriBraces(picturesUri + "/{}"), HTTP_PUT, handlePutPicture, handlePictureBody);
         s.on(UriBraces(picturesUri + "/{}"), HTTP_GET, handleGetPicture);
         s.on(UriBraces(picturesUri + "/{}"), HTTP_DELETE, handleDeletePicture);

@@ -42,6 +42,9 @@ namespace pictures {
     void list(JsonObject out, const std::vector<String> &inUse);
     // Returns the HTTP status.
     int remove(const String &hash, const std::vector<String> &inUse, String &error);
+    // Removes every picture no screen uses. out gets removed (the hashes),
+    // freedBytes and kept (how many are left).
+    void removeUnused(const std::vector<String> &inUse, JsonObject out);
 
     void capabilities(JsonObject out);
 

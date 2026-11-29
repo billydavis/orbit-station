@@ -85,12 +85,21 @@ up.
 
 ### `GET /orbit/api/v1/pictures/{hash}`
 
-The file, as stored. `404` if the board doesn't have it.
+The file, as stored, with `Cache-Control: public, max-age=31536000, immutable`
+(the name is the content's hash, so it never changes). `404` if the board
+doesn't have it.
 
 ### `DELETE /orbit/api/v1/pictures/{hash}`
 
 `200 {"removed": "..."}`. `404` if the board doesn't have it, `409` if a
 screen lists it (take it off the screen first).
+
+### `DELETE /orbit/api/v1/pictures`
+
+Clears the cache: removes every picture no screen lists.
+`200 {"removed": ["...", ...], "freedBytes": n, "kept": n}`. A screen's
+pictures are never removed; the client uploads the others again when a
+screen needs them. The board's page has a Clear cache button for it.
 
 ### Room
 
@@ -122,7 +131,7 @@ What the screen shows when it has nothing to show:
 | message | why |
 |---------|-----|
 | No pictures | `pictures` is empty |
-| Waiting for pictures | the board holds none of them |
+| Pictures not on the board (Apply again to send them) | the board holds none of them; the client sends them on the next Apply, and the screen picks them up as they arrive |
 | Can't show these pictures | the ones it holds won't decode (logged on the serial port); they're tried again when the list or the store changes |
 
 ## Animation

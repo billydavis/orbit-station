@@ -803,6 +803,21 @@ stored on the board, at almost no cost.
    - Free space is the picture store's kept-up-to-date figure
      (`pictures::knownFreeBytes()`), not `LittleFS.usedBytes()`.
    - Which pictures are in use comes from `/screens`, not GET /pictures.
+   - Picture gallery (added after phase 3): round thumbnails, 12 a page,
+     in-use pictures first, tagged with their screens. Pictures load one at a
+     time (the web server sends one file at a time, so a request from Command
+     Center waits for one small file at most); over 200 KB waits for a click;
+     click to hide, or to stop one loading (it cancels the download: a 953 KB
+     picture takes 3.5-12 s to send). Show all / Hide all act on the page.
+     GET /pictures/{hash} is sent `immutable`, so the browser keeps them.
+     Checked in headless Chrome against the board: page 1 loads in about
+     2 s after storage; a reload takes nothing from the board; the board
+     answered another request in 103 ms after a big download was stopped.
+   - Clear cache: `DELETE /orbit/api/v1/pictures` removes every picture no
+     screen lists (`{removed, freedBytes, kept}`); the page's button asks
+     with a second click within 5 s, no browser dialog. Pictures live in
+     Command Center, so it uploads them again when a screen needs them.
+     The page is the first part of it that can change the board.
 3. The API tab (hand-written reference, try-it for GETs, controls list from
    live `/capabilities`), and the README's endpoint tables slimmed to point
    at it. Rule from then on: a new endpoint updates `web/index.html`.

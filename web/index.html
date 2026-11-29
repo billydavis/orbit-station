@@ -54,6 +54,7 @@ td.t { color: var(--dim); white-space: nowrap; font-family: var(--mono); font-si
 .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .foot { color: var(--dim); font-size: 12px; margin-top: 28px; display: flex; gap: 16px; flex-wrap: wrap; }
 .err { background: #3a1d1d; border: 1px solid #5c2b2b; color: #fecaca; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; display: none; }
+.err.ok { background: #123b2a; border-color: #1d5c41; color: #bbf7d0; }
 .links a { font-family: var(--mono); font-size: 13px; display: block; padding: 4px 0; }
 [hidden] { display: none !important; }
 .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 9px; background: var(--line); color: var(--dim); margin-left: 6px; }
@@ -67,7 +68,24 @@ details { margin-top: 12px; } summary { cursor: pointer; color: var(--dim); font
 .note { color: var(--dim); font-size: 13px; margin: 0 0 10px; }
 button { background: var(--line); color: var(--text); border: 0; border-radius: 6px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 button:hover { background: #33364a; }
-.thumb { display: block; width: 120px; height: 120px; border-radius: 50%; margin-top: 6px; background: #000; }
+button:disabled { opacity: .45; cursor: default; }
+button.danger { background: #3b1717; color: var(--bad); }
+button.danger:hover:not(:disabled) { background: #552020; }
+button.danger.armed { background: var(--bad); color: #fff; }
+.bar .ctrls { margin-left: auto; display: flex; gap: 8px; align-items: center; color: var(--dim); font-size: 12px; }
+.bar .ctrls button { margin-left: 0; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.pic { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 0; text-align: center; min-width: 0; }
+.disc { width: 120px; height: 120px; margin: 0 auto; border-radius: 50%; background: #000; border: 1px solid var(--line);
+  overflow: hidden; display: grid; place-items: center; cursor: pointer; }
+.disc img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.disc button { background: none; color: var(--dim); font-size: 12px; line-height: 1.5; width: 100%; height: 100%; border-radius: 50%; }
+.disc button:hover { background: #1b1c24; color: var(--text); }
+.disc.loading { animation: pulse 1s ease-in-out infinite alternate; }
+@keyframes pulse { to { border-color: var(--accent); } }
+.pic figcaption { margin-top: 8px; font-size: 12px; color: var(--dim); }
+.pic figcaption .m { font-family: var(--mono); color: var(--text); }
+.pic .tag { margin: 4px 0 0; }
 .ep { border-bottom: 1px solid var(--line); }
 .ep:last-child { border-bottom: 0; }
 .ep > summary { list-style: none; display: flex; gap: 10px; align-items: baseline; padding: 9px 12px; color: var(--text); font-size: 14px; }
@@ -154,6 +172,13 @@ code { font: 12.5px var(--mono); background: #0a0b0e; padding: 1px 5px; border-r
   <section id="storage" hidden>
     <div class="bar"><h2>Space</h2><button id="reload">Refresh</button></div>
     <div class="stats" id="space"></div>
+
+    <div class="bar" style="margin-top:28px"><h2>Pictures</h2><span class="ctrls"><span id="pager"></span>
+      <button id="showAll">Show all</button><button id="hideAll">Hide all</button><button id="clearCache" class="danger">Clear cache</button></span></div>
+    <p class="note">Pictures load one at a time, so the board stays free for other requests. Those over 200 KB wait for a click.
+      Click a picture to hide it, or one that's loading to stop it. Clear cache deletes every picture no screen uses;
+      Command Center sends them again when a screen needs them.</p>
+    <div class="gallery" id="gallery"></div>
 
     <h2>Settings (NVS)</h2>
     <p class="note">Names and sizes only. Values are never sent: API keys, tokens and the WiFi password live here.</p>
@@ -267,7 +292,7 @@ async function refresh() {
     renderLog(log.events || []);
     $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
     $("elf").textContent = "ELF " + sys.firmwareElfSha;
-    $("err").style.display = "none";
+    $("err").style.display = "none"; $("err").className = "err";
   } catch (e) {
     $("err").textContent = "Can't reach the board: " + e.message;
     $("err").style.display = "block";
@@ -309,7 +334,11 @@ const EP = {
        Unused pictures are removed, oldest first, only when an upload needs the room.</p>
        <p>The board answers nothing else while it writes (about 40-50 KB/s): upload only what it lacks, one at a time, before the screen write that lists it.
        <code>400</code> bad file or hash, <code>413</code> over 1 MB, <code>507</code> no room.</p>`],
-    ["GET", O + "/pictures/{hash}", "A picture, as stored", `<p><code>404</code> if the board doesn't hold it.</p>`],
+    ["GET", O + "/pictures/{hash}", "A picture, as stored", `<p><code>404</code> if the board doesn't hold it. Sent with
+      <code>Cache-Control: immutable</code>: the name is the content's hash, so it never changes.</p>`],
+    ["DELETE", O + "/pictures", "Remove every unused picture",
+      `<p>Removes each picture no screen lists; a screen's pictures are never touched. Returns
+      <code>{"removed": [hashes], "freedBytes": n, "kept": n}</code>.</p>`],
     ["DELETE", O + "/pictures/{hash}", "Remove a picture", `<p><code>409</code> while a screen lists it, <code>404</code> if not held.</p>`],
     ["PUT", O + "/screens/{n}/clock-face", "Upload a clock face file",
       `<p>The clock face JSON from Command Center's builder, up to 256 KB, stored as that screen's only face.
@@ -471,9 +500,7 @@ function nsTable(list) {
 function describeFile(path, pics) {
   let m = path.match(/^\/pictures\/([0-9a-f]{16})$/);
   if (m) {
-    const used = pics[m[1]];
-    return `Picture <span class="tag ${used ? "on" : ""}">${used ? "on a screen" : "cached, unused"}</span>
-      <button data-pic="${m[1]}">Show</button>`;
+    return `Picture ${picTag(pics[m[1]])}`;
   }
   if ((m = path.match(/^\/orbit-draw(\d)\.json$/))) return `Screen ${+m[1] + 1}: custom drawing`;
   if ((m = path.match(/^\/orbit-clockface(\d)\.json$/))) return `Screen ${+m[1] + 1}: clock face`;
@@ -503,6 +530,10 @@ function renderStorage(st, pics) {
   $("nvs").innerHTML = nsTable(mine);
   $("nvsSystem").innerHTML = nsTable(system);
 
+  gallery.list = picFiles.map(f => ({hash: f.path.slice(10), bytes: f.bytes, on: pics[f.path.slice(10)]}))
+    .sort((a, b) => (b.on ? 1 : 0) - (a.on ? 1 : 0) || a.bytes - b.bytes);
+  renderGallery();
+
   $("files").innerHTML = list.slice().sort((a, b) => a.path.localeCompare(b.path)).map(f =>
     `<tr><td class="m">${esc(f.path)}</td><td>${describeFile(f.path, pics)}</td><td class="r">${kb(f.bytes)}</td></tr>`
   ).join("") || `<tr><td colspan="3">No files.</td></tr>`;
@@ -525,9 +556,12 @@ async function loadStorage() {
     // GET /pictures, which opens every file.
     const sc = await get("/orbit/api/v1/screens");
     const pics = {};
-    for (const s of sc.screens || []) for (const h of (s.params && s.params.pictures) || []) pics[h] = true;
+    for (const s of sc.screens || []) for (const h of (s.params && s.params.pictures) || []) {
+      const on = pics[h] || (pics[h] = []);
+      if (!on.includes(s.screen + 1)) on.push(s.screen + 1);
+    }
     renderStorage(st, pics);
-    $("err").style.display = "none";
+    $("err").style.display = "none"; $("err").className = "err";
   } catch (e) {
     storageLoaded = false;
     $("err").textContent = "Can't read what's stored: " + e.message;
@@ -537,15 +571,155 @@ async function loadStorage() {
   }
 }
 $("reload").addEventListener("click", loadStorage);
-// Pictures load only when asked for: each is a request of up to 1 MB.
-$("files").addEventListener("click", e => {
-  const hash = e.target.dataset && e.target.dataset.pic;
+// ---- Picture gallery ----
+// The board's web server sends one file at a time, so pictures are fetched
+// one after another (a request from Command Center waits for one small file
+// at most), a page at a time, and big ones only when asked for. The board
+// tells browsers to keep pictures, so showing one again costs nothing.
+const PIC_PAGE = 12, PIC_AUTO = 200 * 1024;
+const gallery = {list: [], page: 0, queue: [], busy: null}; // busy: the picture loading, if any
+
+function picTag(on) {
+  return on ? `<span class="tag on">on screen ${on.join(", ")}</span>` : `<span class="tag">cached, unused</span>`;
+}
+
+function picDisc(hash) { return document.querySelector(`.pic[data-hash="${hash}"] .disc`); }
+
+// Stop a download that's no longer wanted: the board would otherwise keep
+// sending it (a 1 MB picture takes several seconds) while other requests wait.
+function cancelPic(disc) {
+  const b = gallery.busy;
+  if (!b || (disc && b.disc !== disc)) return;
+  b.img.onload = b.img.onerror = null;
+  b.img.src = "";
+  gallery.busy = null;
+  setTimeout(nextPic);
+}
+
+function picPlaceholder(disc) {
+  cancelPic(disc);
+  const big = +disc.dataset.bytes > PIC_AUTO;
+  disc.dataset.want = "";
+  disc.classList.remove("loading");
+  disc.innerHTML = `<button>${kb(+disc.dataset.bytes)}<br>${big ? "click to load" : "show"}</button>`;
+}
+
+function renderGallery() {
+  const list = gallery.list, pages = Math.max(1, Math.ceil(list.length / PIC_PAGE));
+  gallery.page = Math.min(gallery.page, pages - 1);
+  gallery.queue = []; // drop what the last page was still waiting to load
+  cancelPic();
+  const shown = list.slice(gallery.page * PIC_PAGE, (gallery.page + 1) * PIC_PAGE);
+  $("gallery").innerHTML = shown.map(p =>
+    `<figure class="pic" data-hash="${p.hash}"><div class="disc" data-bytes="${p.bytes}" title="Picture ${p.hash}"></div>
+      <figcaption><span class="m">${p.hash}</span><br>${picTag(p.on)}</figcaption></figure>`
+  ).join("") || `<p class="note">No pictures stored.</p>`;
+  $("pager").innerHTML = pages < 2 ? "" :
+    `<button data-go="-1" ${gallery.page ? "" : "disabled"}>Prev</button> page ${gallery.page + 1} of ${pages}
+     <button data-go="1" ${gallery.page < pages - 1 ? "" : "disabled"}>Next</button>`;
+  $("showAll").disabled = $("hideAll").disabled = !shown.length;
+  disarmClear();
+  for (const p of shown) {
+    picPlaceholder(picDisc(p.hash));
+    if (p.bytes <= PIC_AUTO) queuePic(p.hash);
+  }
+}
+
+// first: one clicked on jumps the queue.
+function queuePic(hash, first) {
+  const disc = picDisc(hash);
+  if (!disc || disc.querySelector("img") || disc.dataset.want) return;
+  disc.dataset.want = "1";
+  disc.classList.add("loading");
+  gallery.queue[first ? "unshift" : "push"](hash);
+  nextPic();
+}
+
+function nextPic() {
+  if (gallery.busy) return;
+  const hash = gallery.queue.shift();
   if (!hash) return;
-  const img = document.createElement("img");
-  img.className = "thumb";
+  const disc = picDisc(hash);
+  if (!disc || !disc.dataset.want) return nextPic();
+  const img = new Image();
+  gallery.busy = {img, disc};
   img.alt = "Picture " + hash;
+  const done = ok => {
+    gallery.busy = null;
+    // Hidden, or another page shown, while it loaded: leave it.
+    if (disc.isConnected && disc.dataset.want) {
+      disc.classList.remove("loading");
+      if (ok) disc.replaceChildren(img);
+      else { picPlaceholder(disc); disc.firstChild.innerHTML = "couldn't load<br>try again"; }
+    }
+    nextPic();
+  };
+  img.onload = () => done(true);
+  img.onerror = () => done(false);
   img.src = "/orbit/api/v1/pictures/" + hash;
-  e.target.replaceWith(img);
+}
+
+$("gallery").addEventListener("click", e => {
+  const disc = e.target.closest(".disc");
+  if (!disc) return;
+  const hash = disc.parentNode.dataset.hash;
+  // Click a picture to hide it, a waiting or loading one to stop it.
+  if (disc.querySelector("img") || disc.dataset.want) picPlaceholder(disc);
+  else queuePic(hash, true);
+});
+$("pager").addEventListener("click", e => {
+  const go = e.target.dataset && +e.target.dataset.go;
+  if (go) { gallery.page += go; renderGallery(); }
+});
+$("showAll").addEventListener("click", () => {
+  for (const f of document.querySelectorAll("#gallery .pic")) queuePic(f.dataset.hash);
+});
+// Clear cache: the first click says what it will delete, a second within
+// 5 s does it (no browser dialog).
+let clearTimer = 0;
+function unusedPics() { return gallery.list.filter(p => !p.on); }
+function disarmClear() {
+  clearTimeout(clearTimer);
+  const b = $("clearCache"), n = unusedPics().length;
+  b.classList.remove("armed");
+  b.textContent = "Clear cache";
+  b.disabled = !n;
+  b.title = n ? `Delete the ${n} pictures no screen uses` : "Every picture is on a screen";
+}
+$("clearCache").addEventListener("click", async () => {
+  const b = $("clearCache");
+  if (!b.classList.contains("armed")) {
+    const spare = unusedPics();
+    b.classList.add("armed");
+    b.textContent = `Delete ${spare.length} unused (${kb(spare.reduce((a, p) => a + p.bytes, 0))})?`;
+    clearTimer = setTimeout(disarmClear, 5000);
+    return;
+  }
+  clearTimeout(clearTimer);
+  b.disabled = true;
+  b.textContent = "Deleting…";
+  gallery.queue = [];
+  cancelPic();
+  try {
+    const r = await fetch("/orbit/api/v1/pictures", {method: "DELETE"});
+    const res = await r.json();
+    if (!r.ok) throw new Error(res.error || "HTTP " + r.status);
+    gallery.page = 0;
+    await loadStorage();
+    $("err").textContent = `Deleted ${res.removed.length} pictures, ${kb(res.freedBytes)} freed; ${res.kept} kept.`;
+    $("err").className = "err ok";
+    $("err").style.display = "block";
+  } catch (e) {
+    $("err").textContent = "Couldn't clear the cache: " + e.message;
+    $("err").className = "err";
+    $("err").style.display = "block";
+    disarmClear();
+  }
+});
+$("hideAll").addEventListener("click", () => {
+  gallery.queue = [];
+  cancelPic();
+  for (const d of document.querySelectorAll("#gallery .disc")) picPlaceholder(d);
 });
 
 setInterval(refresh, 10000);

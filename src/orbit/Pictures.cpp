@@ -383,6 +383,31 @@ namespace pictures {
         return 200;
     }
 
+    void removeUnused(const std::vector<String> &inUse, JsonObject out) {
+        JsonArray removed = out["removed"].to<JsonArray>();
+        size_t bytes = 0;
+        int kept = 0;
+        for (const Held &h : held()) {
+            if (used(h.hash, inUse)) {
+                kept++;
+                continue;
+            }
+            if (!LittleFS.remove(path(h.hash))) {
+                kept++;
+                continue;
+            }
+            removed.add(h.hash);
+            bytes += h.bytes;
+        }
+        if (removed.size()) {
+            changes++;
+            freed(bytes);
+            Serial.printf("Pictures: removed %u unused (%u KB)\n", (unsigned) removed.size(), (unsigned) (bytes / 1024));
+        }
+        out["freedBytes"] = bytes;
+        out["kept"] = kept;
+    }
+
     uint32_t generation() { return changes; }
 
     size_t knownFreeBytes() { return lastFree(); }
