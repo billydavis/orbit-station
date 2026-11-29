@@ -594,7 +594,7 @@ written only when it changes, like drawings:
 - Optional "Try on screen n" while editing: sends a draft on a button
   press, not on every change, since each one writes the board's flash.
 
-### Picture control (done; Command Center cropper left)
+### Picture control (done)
 
 Your own pictures on a screen: photos, graphics or animated GIFs, one or a
 slideshow. info-orbs' "start" of this (the WebData widget's image element)
@@ -781,6 +781,39 @@ uses is never removed.
    Left: the cropper. Pictures use their middle square; there's no pan and
    zoom, and no saved crop to redo. The board's free space isn't shown in
    PictureForm either.
+
+**Cropper (Command Center), decided 2026-11-29:**
+- The library keeps each picture's original (`pictures/originals/`, named
+  by the original's own hash, so two crops of one photo share it) and its
+  crop, so a picture can be cropped again. Pictures added before this have
+  no original: they can't be re-cropped, only added again.
+- A crop is a square in the upright original's pixels (`x`, `y`, `side`).
+  It may reach past the picture's edges: zooming out shows the whole of a
+  panorama or portrait, black around it. The middle square is the default,
+  which makes exactly today's file.
+- Re-cropping replaces the picture everywhere: the new file (a new hash)
+  takes the old one's place in the library, in screen drafts and in saved
+  profiles, and the next Apply sends it.
+- The cropper opens when one picture is added; several dropped at once get
+  the middle square, and any can be cropped later from its details.
+- GIFs crop the same way, every frame.
+
+**Phases:**
+1. Rust: keep originals and crops in the library; `prepare` takes a crop;
+   a `recrop_picture` command that replaces the picture and rewrites saved
+   profiles; tests.
+2. The cropper: a dialog with the original under a round 240 px window,
+   drag to pan, wheel or slider to zoom, Reset; opens on a single add and
+   from a picture's details. Screen drafts take the new hash.
+3. Check on the board: a re-cropped picture applied, a profile using it,
+   a GIF, a zoomed-out panorama.
+
+Done (2026-11-29), all three; checked in the app and on the board. The
+cropper is a dialog (`PictureCropper.tsx`): a 280 px window on a 360 px
+stage, zoom on a log scale from a tenth of the picture's short side to its
+long side, and the picture kept filling the window until it's smaller than
+it. Saved crops are whole pixels, so the same crop always makes the same
+file. Left from the original list: the board's free space in PictureForm.
 
 ### Web page (done)
 
