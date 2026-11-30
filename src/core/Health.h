@@ -6,9 +6,9 @@
 // beating for longer than its deadline, the board records which and why,
 // and restarts. The Arduino loop itself is on the chip's hardware watchdog.
 //
-// Memory: if the largest free block of internal RAM stays too small for an
-// HTTPS connection for minutes, the board restarts rather than limping on
-// with every fetch failing.
+// Memory: if internal RAM stays too short or too fragmented for an HTTPS
+// connection for minutes, the board restarts rather than limping on with
+// every fetch failing.
 //
 // Events: the last few dozen notable events (restarts and why, failures,
 // memory warnings) are kept in memory for GET /api/v1/log, and printed on

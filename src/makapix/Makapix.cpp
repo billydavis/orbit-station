@@ -26,6 +26,7 @@ namespace makapix {
         constexpr uint32_t IN_USE_MS = 10000;            // a screen that stopped asking is let go
         constexpr uint32_t POLL_PAIRING_MS = 10000;      // credentials endpoint: 30/min/IP
         constexpr uint32_t RETRY_MS = 60000;
+        constexpr uint32_t LOG_AGAIN_MS = 15 * 60000;    // a problem that goes on is logged this often
         constexpr uint32_t VIEW_GAP_MS = 5500;           // Makapix accepts one view per 5 s
 
         enum class Pairing : uint8_t { Unpaired, Pairing, Paired };
@@ -44,7 +45,20 @@ namespace makapix {
             bool exhausted = false;
             uint32_t failedAt = 0;
             String problem;
+            // What's keeping this feed from its art, as last logged ("" = nothing).
+            String trouble;
+            uint32_t troubleAt = 0;
         };
+
+        // Logs what's keeping a feed from its art: when it starts or changes,
+        // then now and then while it goes on, so the log always says why.
+        void logTrouble(FeedState &fs, const String &what) {
+            const uint32_t now = millis();
+            if (fs.trouble == what && now - fs.troubleAt < LOG_AGAIN_MS) return;
+            fs.trouble = what;
+            fs.troubleAt = now;
+            health::event("Makapix %s: %s", fs.feed.channel.c_str(), what.c_str());
+        }
 
         struct ScreenState {
             Feed feed;
@@ -95,7 +109,8 @@ namespace makapix {
 
         // ---- HTTP ----
         // Returns the HTTP status (or <= 0), with the reply parsed into doc.
-        int request(const char *method, const String &url, const String &body, JsonDocument *doc, bool auth) {
+        int request(const char *method, const String &url, const String &body, JsonDocument *doc, bool auth,
+                    String *tlsProblem = nullptr) {
             net::HttpsTurn turn;
             net::TlsClient tls; // before http, so it outlives it
             HTTPClient http;
@@ -105,6 +120,7 @@ namespace makapix {
             http.addHeader("Content-Type", "application/json");
             if (auth) http.addHeader("Authorization", "Bearer " + apiToken);
             const int code = strcmp(method, "GET") == 0 ? http.GET() : http.POST(body);
+            if (code < 0 && tlsProblem) *tlsProblem = tls.problem();
             if (code > 0 && doc) {
                 if (deserializeJson(*doc, http.getString())) doc->clear();
             }
@@ -113,10 +129,10 @@ namespace makapix {
         }
 
         // A player RPC call; renews a rejected token once.
-        int rpc(const JsonDocument &req, JsonDocument &reply) {
+        int rpc(const JsonDocument &req, JsonDocument &reply, String &tlsProblem) {
             String body;
             serializeJson(req, body);
-            int code = request("POST", String(BASE) + "/player/rpc", body, &reply, true);
+            int code = request("POST", String(BASE) + "/player/rpc", body, &reply, true, &tlsProblem);
             if (code == 401) {
                 JsonDocument rotated;
                 const int rc = request("POST", String(BASE) + "/player/" + playerKey + "/token/rotate", "{}", &rotated, false);
@@ -124,7 +140,7 @@ namespace makapix {
                     apiToken = rotated["api_token"].as<String>();
                     savePairing();
                     health::event("Makapix: token renewed");
-                    code = request("POST", String(BASE) + "/player/rpc", body, &reply, true);
+                    code = request("POST", String(BASE) + "/player/rpc", body, &reply, true, &tlsProblem);
                 } else if (rc == 404) {
                     // The player was deleted on makapix.club: pair again.
                     health::event("Makapix: player no longer registered, pairing again");
@@ -200,10 +216,11 @@ namespace makapix {
             JsonArray fields = req["include_fields"].to<JsonArray>();
             for (const char *f : {"owner_handle", "width", "height", "frame_count"}) fields.add(f);
 
-            const int rc = rpc(req, reply);
+            String tlsProblem;
+            const int rc = rpc(req, reply, tlsProblem);
             if (rc != 200 || !reply["success"]) {
                 fs.problem = rc == 404 ? "User not found" : reply["error"].is<const char *>() ? reply["error"].as<String>() : "Makapix unavailable";
-                health::event("Makapix: query failed (HTTP %d): %s", rc, fs.problem.c_str());
+                logTrouble(fs, "query failed (" + (tlsProblem.length() ? tlsProblem : "HTTP " + String(rc)) + "): " + fs.problem);
                 return false;
             }
             fs.posts.clear();
@@ -223,12 +240,6 @@ namespace makapix {
         }
 
         // ---- Downloads ----
-        // True while downloads fail for want of a connection (not a bad file).
-        bool waitingForNetwork = false;
-
-        // True while art is skipped for want of PSRAM.
-        bool waitingForMemory = false;
-
         // Whether need more bytes of PSRAM can be used, one block of block
         // bytes among them, and still leave PSRAM_RESERVE free.
         bool roomFor(size_t need, size_t block) {
@@ -273,9 +284,10 @@ namespace makapix {
             }
             const int code = http.GET();
             if (code != 200) {
+                const String tlsProblem = code < 0 ? tls.problem() : String();
                 http.end();
                 if (code < 0) shortage = Shortage::Network; // HTTPClient's own errors: no connection at all
-                error = "download failed (HTTP " + String(code) + ")";
+                error = "download failed (" + (tlsProblem.length() ? tlsProblem : "HTTP " + String(code)) + ")";
                 return nullptr;
             }
             size = http.getSize();
@@ -363,9 +375,10 @@ namespace makapix {
         bool serveOne() {
             int pick = -1;
             Feed feed;
-            int fi;
+            int fi = -1;
             {
                 Lock l;
+                if (feeds.size() > 10) feeds.clear(); // feeds nobody uses any more
                 const uint32_t now = millis();
                 for (int i = 0; i < SCREENS; i++) {
                     ScreenState &s = screens[i];
@@ -373,18 +386,19 @@ namespace makapix {
                         s.art.reset(); // let go of art nobody's showing
                         continue;
                     }
-                    if (!s.art || now - s.since >= s.feed.changeMs) {
+                    // The first one due; a feed waiting to retry doesn't hold
+                    // up screens on other feeds.
+                    if (pick < 0 && (!s.art || now - s.since >= s.feed.changeMs)) {
+                        const int f = feedFor(s.feed);
+                        if (feeds[f].failedAt && now - feeds[f].failedAt < RETRY_MS) continue;
                         pick = i;
-                        break;
+                        fi = f;
+                        feed = s.feed;
                     }
                 }
                 if (pick < 0) return false;
-                if (feeds.size() > 10) feeds.clear(); // feeds nobody uses any more
-                feed = screens[pick].feed;
-                fi = feedFor(feed);
             }
             FeedState &fs = feeds[fi];
-            if (fs.failedAt && millis() - fs.failedAt < RETRY_MS) return false;
             if (fs.next >= fs.posts.size() && !refill(fs)) {
                 fs.failedAt = millis();
                 Lock l;
@@ -400,12 +414,7 @@ namespace makapix {
                 // Other screens' art fills PSRAM. Keep showing what's there and
                 // try a later (perhaps smaller) post in a while.
                 fs.failedAt = millis();
-                if (!waitingForMemory) {
-                    health::event("Makapix: not enough memory for post %u (%u KB PSRAM free), retrying every %lus",
-                                  post.id, (unsigned) (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
-                                  (unsigned long) (RETRY_MS / 1000));
-                    waitingForMemory = true;
-                }
+                logTrouble(fs, "not enough PSRAM for the next artwork");
                 return true;
             }
             if (!art && shortage == Shortage::Network) {
@@ -413,22 +422,17 @@ namespace makapix {
                 // through the whole queue while the network is down.
                 fs.next--;
                 fs.failedAt = millis();
-                if (!waitingForNetwork) {
-                    health::event("Makapix: can't reach Makapix (%s), retrying every %lus", error.c_str(),
-                                  (unsigned long) (RETRY_MS / 1000));
-                    waitingForNetwork = true;
-                }
+                logTrouble(fs, error);
                 return true;
             }
             if (!art) {
                 health::event("Makapix: skipped post %u: %s", post.id, error.c_str());
                 return true; // the next post will be tried on the next pass
             }
-            if (waitingForNetwork) {
-                health::event("Makapix: reachable again");
-                waitingForNetwork = false;
+            if (fs.trouble.length()) {
+                health::event("Makapix %s: working again", fs.feed.channel.c_str());
+                fs.trouble = "";
             }
-            waitingForMemory = false;
             Serial.printf("Makapix: screen %d shows post %u (%dx%d, %u frames) by %s\n", pick, post.id, art->width, art->height,
                           (unsigned) art->frames.size(), post.owner.c_str());
             {

@@ -1,4 +1,5 @@
 #include "Health.h"
+#include "net/NetLock.h"
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <stdarg.h>
@@ -12,7 +13,13 @@ namespace health {
         const uint32_t DEADLINE_MS[] = {10000, 10000, 120000, 180000};
         const char *const TASK_NAMES[] = {"display", "render", "feeds", "makapix"};
 
-        constexpr size_t HTTPS_NEEDS = 20 * 1024;     // one HTTPS connection, with margin
+        // An HTTPS connection: an in and an out buffer, each in one piece
+        // (mbedTLS: 16 KB plus a record's overhead), and the handshake's small
+        // allocations. All internal RAM.
+        constexpr size_t TLS_BUFFER = 17 * 1024;
+        constexpr size_t TLS_HANDSHAKE = 12 * 1024;
+        constexpr uint32_t INTERNAL = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+        constexpr uint32_t MEMORY_CHECK_MS = 2000;
         constexpr uint32_t LOW_MEMORY_MS = 3 * 60000; // that short for this long: restart
         constexpr uint32_t MEMORY_REPORT_MS = 15 * 60000;
 
@@ -28,7 +35,7 @@ namespace health {
 
         volatile uint32_t lastBeat[(int) Task::Count];
         volatile bool paused = false;
-        uint32_t lowSince = 0, lastReport = 0;
+        uint32_t lowSince = 0, lastReport = 0, lastCheck = 0;
         size_t minLargestBlock = SIZE_MAX;
 
         // Survives a software restart or watchdog reset (not a power cut).
@@ -42,6 +49,19 @@ namespace health {
 
         String lastReason, lastDetail;
         uint32_t lastUptime = 0;
+
+        // Whether an HTTPS connection would find room now. The second buffer
+        // may have to come from another block than the first, so when one
+        // block won't clearly hold both, take the first and look again.
+        bool httpsFits(size_t largest) {
+            if (heap_caps_get_free_size(INTERNAL) < 2 * TLS_BUFFER + TLS_HANDSHAKE) return false;
+            if (largest >= 2 * TLS_BUFFER + 1024) return true;
+            void *first = heap_caps_malloc(TLS_BUFFER, INTERNAL);
+            if (!first) return false;
+            const bool fits = heap_caps_get_largest_free_block(INTERNAL) >= TLS_BUFFER;
+            heap_caps_free(first);
+            return fits;
+        }
 
         const char *resetName(esp_reset_reason_t r) {
             switch (r) {
@@ -116,18 +136,23 @@ namespace health {
             }
         }
 
-        const size_t largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+        const size_t largest = heap_caps_get_largest_free_block(INTERNAL);
         minLargestBlock = min(minLargestBlock, largest);
-        if (largest < HTTPS_NEEDS) {
-            if (!lowSince) {
-                lowSince = now | 1;
-                event("Low memory: largest free block %u bytes", (unsigned) largest);
-            } else if (now - lowSince > LOW_MEMORY_MS) {
-                restart("internal memory too fragmented for HTTPS");
+        // Not while a connection is open: its own buffers are what's missing.
+        if (now - lastCheck >= MEMORY_CHECK_MS && !net::HttpsTurn::taken()) {
+            lastCheck = now;
+            if (!httpsFits(largest)) {
+                if (!lowSince) {
+                    lowSince = now | 1;
+                    event("Low memory: no room for HTTPS (%u KB free, largest block %u bytes)",
+                          (unsigned) (heap_caps_get_free_size(INTERNAL) / 1024), (unsigned) largest);
+                } else if ((int32_t) (now - lowSince) > (int32_t) LOW_MEMORY_MS) {
+                    restart("internal memory too short or fragmented for HTTPS");
+                }
+            } else if (lowSince) {
+                lowSince = 0;
+                event("Memory recovered: largest free block %u bytes", (unsigned) largest);
             }
-        } else if (lowSince) {
-            lowSince = 0;
-            event("Memory recovered: largest free block %u bytes", (unsigned) largest);
         }
 
         if (now - lastReport >= MEMORY_REPORT_MS) {

@@ -8,5 +8,6 @@ namespace net {
 
     HttpsTurn::HttpsTurn() { xSemaphoreTake(turn, portMAX_DELAY); }
     HttpsTurn::~HttpsTurn() { xSemaphoreGive(turn); }
+    bool HttpsTurn::taken() { return uxSemaphoreGetCount(turn) == 0; }
 
 }

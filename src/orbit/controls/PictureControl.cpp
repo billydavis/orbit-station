@@ -1,5 +1,4 @@
 #include "PictureControl.h"
-#include "core/Health.h"
 #include "makapix/Artwork.h"
 #include "orbit/Pictures.h"
 #include "orbit/Transition.h"
@@ -143,12 +142,12 @@ namespace orbit {
             free(data);
             if (error.length()) {
                 Serial.printf("Picture: screen %d can't show %s: %s\n", index, b.hash.c_str(), error.c_str());
-            } else if (millis() - start > 500) {
-                health::event("Picture: screen %d loaded %s (%s, %u KB) in %lu ms (reading %lu ms)", index, b.hash.c_str(), format,
-                              (unsigned) (length / 1024), (unsigned long) (millis() - start), (unsigned long) readMs);
             } else {
-                Serial.printf("Picture: screen %d loaded %s (%s, %lu ms, loader stack %u bytes spare)\n", index, b.hash.c_str(), format,
-                              (unsigned long) (millis() - start), (unsigned) uxTaskGetStackHighWaterMark(nullptr));
+                // Serial only: a slideshow would push everything else out of
+                // the event log.
+                Serial.printf("Picture: screen %d loaded %s (%s, %u KB, %lu ms, reading %lu ms, loader stack %u bytes spare)\n", index,
+                              b.hash.c_str(), format, (unsigned) (length / 1024), (unsigned long) (millis() - start),
+                              (unsigned long) readMs, (unsigned) uxTaskGetStackHighWaterMark(nullptr));
             }
             s.state = error.length() ? PictureControl::Failed : PictureControl::Ready;
         }

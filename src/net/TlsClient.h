@@ -27,6 +27,16 @@ namespace net {
             WiFiClientSecure::stop();
             sslclient->socket = -1;
         }
+        // Why the last connection failed, for a log line; "" if TLS didn't say.
+        String problem() {
+            char text[80] = "";
+            const int e = lastError(text, sizeof(text));
+            if (e >= 0) return "";
+            if (e == -1) return "couldn't connect or timed out";
+            char out[112];
+            snprintf(out, sizeof(out), "TLS -0x%04X %s", (unsigned) -e, text);
+            return out;
+        }
     };
 
     // Starts a request on http, through tls if the URL is HTTPS.
