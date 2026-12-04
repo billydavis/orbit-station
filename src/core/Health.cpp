@@ -1,5 +1,6 @@
 #include "Health.h"
 #include "net/NetLock.h"
+#include "soak/Soak.h"
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <stdarg.h>
@@ -114,6 +115,9 @@ namespace health {
         record.uptime = millis() / 1000;
         strlcpy(record.why, why, sizeof(record.why));
         event("Restarting: %s", why);
+#ifdef ORBIT_SOAK
+        soak::beforeRestart();
+#endif
         Serial.flush();
         delay(200);
         esp_restart();

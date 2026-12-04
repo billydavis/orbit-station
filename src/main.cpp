@@ -28,6 +28,7 @@
 #include "orbit/Orbit.h"
 #include "pins.h"
 #include "ui/Text.h"
+#include "soak/Soak.h"
 #include <Arduino.h>
 #include <esp_chip_info.h>
 #include <esp_mac.h>
@@ -210,6 +211,9 @@ void setup() {
     for (uint32_t start = millis(); !Serial && millis() - start < 3000;) delay(10);
     logBoot();
     health::begin();
+#ifdef ORBIT_SOAK
+    soak::begin();
+#endif
     recovery::begin(); // before anything reads saved settings
     settings::begin();
 
@@ -223,6 +227,9 @@ void setup() {
     orbit::begin();
     orbit::registerRoutes(net::server());
     api::registerRoutes(net::server());
+#ifdef ORBIT_SOAK
+    soak::registerRoutes(net::server());
+#endif
     net::begin();
     printStatus();
     printHelp();
@@ -230,6 +237,9 @@ void setup() {
 
 void loop() {
     health::loop();
+#ifdef ORBIT_SOAK
+    soak::loop();
+#endif
     net::loop();
     recovery::loop();
     handleSerial();

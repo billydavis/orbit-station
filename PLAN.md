@@ -188,8 +188,9 @@ Each phase ends with a check on the rig before the next one starts.
   largest whole multiple, centred; 256x256 shrinks to 240) or `fill` (covers
   the whole screen, long edges trimmed, pixels may be slightly uneven). Each
   screen redraws at its art's frame rate.
-- **Internal RAM:** HTTPS needs about 17 KB of internal RAM in one piece per
-  connection. Small allocations had fragmented it until TLS failed with 80 KB
+- **Internal RAM:** HTTPS needs two pieces of internal RAM of about 17 KB each
+  per connection (mbedTLS's in and out buffers), plus about 10 KB for the
+  handshake. Small allocations had fragmented it until TLS failed with 80 KB
   nominally free, so allocations above 256 bytes now go to PSRAM
   (`heap_caps_malloc_extmem_enable`), and HTTPS connections take turns
   (`net::HttpsTurn`). Free internal RAM went from a 19.7 KB low point to
@@ -205,9 +206,12 @@ Each phase ends with a check on the rig before the next one starts.
   memory) and shows in `/api/v1/system` (`lastRestart`,
   `lastRestartDetail`). Checked with serial `z`, which freezes the renderer:
   restart after 10 s, reason kept.
-- **Memory watch:** a largest free internal block under 20 KB (too small for
-  HTTPS) for 3 minutes restarts the board; a summary is logged every 15
-  minutes; `lowestLargestFreeBlock` is reported.
+- **Memory watch:** internal RAM too short or too fragmented for an HTTPS
+  connection (both TLS buffers and the handshake; checked every 2 s, not
+  while a connection is open) for 3 minutes restarts the board; a summary is
+  logged every 15 minutes; `lowestLargestFreeBlock` is reported. (Until
+  0.5.1 the test was one 20 KB block, which passed when HTTPS couldn't
+  connect.)
 - **Event log:** the last 48 events with times at `GET /api/v1/log`.
 - **Quiet screen refresh:** every 30 s one screen in turn gets its setup
   re-sent (no reset; the 120 ms sleep-out wait cut to 10 ms) and a whole
@@ -363,7 +367,8 @@ orbit and twin tanks.
       90-190, the only rows cleared and read back); `blend()` rounds with
       integers. The ripple shares the faster helpers.
    2. Glyph cache raised to 64 KB (done). FreeType allocates from PSRAM
-      here (`FileSupport.h`), so it costs no internal RAM.
+      (`FileSupport.h`), so it costs no internal RAM. (It didn't until
+      0.5.1: see "Stuck Makapix art and the font cache".)
    After: a `tanks` repaint is 19-28 ms (text 6-13 ms, pixel pass ~11 ms);
    the first one after boot ~50-60 ms while the glyph cache fills. `pace`
    repaints in ~23 ms (all text). Largest free internal block unchanged
@@ -882,6 +887,47 @@ stored on the board, at almost no cost.
      without one doesn't document it; one missing from `CTL` still appears.
    - Try it is GET only, so the page can never change the board.
    - The rule is in CLAUDE.md ("The web page documents the API").
+
+### Stuck Makapix art and the font cache (0.5.1)
+
+On 2026-11-30 both Makapix screens had shown the same art all night, with
+58 KB of internal RAM free and a 32 KB largest block (about 117 KB and 67 KB
+after a restart). The board had restarted itself the day before for
+fragmented memory. Most likely HTTPS couldn't find room, but the log had
+scrolled past the error.
+
+- **First fixes (0.5.0 + `02a368a`):** the memory watch tests for both TLS
+  buffers (above); Makapix logs what's keeping each feed from its art, with
+  TLS's own error, when it starts or changes and every 15 minutes while it
+  lasts; a feed waiting to retry no longer holds up screens on other feeds;
+  picture loads log to serial only, so a slideshow can't push everything
+  else out of the event log.
+- **Soak build** (`env:s3-soak`, `src/soak/`, `scripts/soak_report.py`):
+  traces every internal allocation still held (size, task, call stack) by
+  wrapping the heap's own functions at link time, takes a sample a minute
+  for 48 hours, and lists what sits where the largest block was each time
+  it shrinks. Not in the normal firmware. `scripts/soak_readings.py` sends
+  a new Claude reading every 10 s, and puts screen 4 back afterwards.
+- **What it found:**
+  - Idle, 27 h: no leak, free 116-118 KB, largest block 50-63 KB.
+  - With Command Center open, 24 h: free fell to ~102 KB and the largest
+    block to 37-45 KB (20 KB while a TLS connection was open). Three-quarters
+    of what was lost was FreeType's glyph cache, growing as the Claude
+    numbers drew new glyphs; the rest were connections closing.
+  - Fast readings, 4 h, 1,440 writes: no cost per write; new glyphs only,
+    and the largest block down to 35.8 KB.
+  - FreeType was meant to use PSRAM, but `FileSupport.h` checked
+    `CONFIG_SPIRAM_SUPPORT` before anything had read `sdkconfig.h`, and the
+    S3 calls it `CONFIG_SPIRAM` anyway. So every glyph (all under 256 bytes)
+    went to internal RAM, landing wherever there was room and splitting the
+    block HTTPS needs. The cache can grow to 64 KB, more with varied text.
+- **Fix:** `FileSupport.h` reads `sdkconfig.h` first and accepts either name.
+  With Command Center open for 24 h: free 131 KB and flat, largest block
+  63-78 KB (never under 49 KB with TLS open), no FreeType in internal RAM, no
+  restarts.
+- Not ours: from about midnight on 12-04 some Makapix downloads didn't
+  finish within 20 s ("download cut short") and were skipped. Memory was fine
+  throughout; probably Makapix's side.
 
 ## Open decisions
 

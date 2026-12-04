@@ -52,7 +52,14 @@ long int OFR_ftell(FT_FILE *stream);
 
 #endif
 
-#ifdef CONFIG_SPIRAM_SUPPORT
+// Orbit Station: ftsystem.cpp includes this before anything has read
+// sdkconfig.h, and the S3's IDF calls it CONFIG_SPIRAM (CONFIG_SPIRAM_SUPPORT
+// is the ESP32's), so FreeType's glyph cache was in internal RAM.
+#ifdef ESP_PLATFORM
+	#include <sdkconfig.h>
+#endif
+#if defined(CONFIG_SPIRAM_SUPPORT) || defined(CONFIG_SPIRAM)
+	#include <esp32-hal-psram.h>
 	#define ft_scalloc ps_calloc
 	#define ft_smalloc ps_malloc
 	#define ft_srealloc ps_realloc

@@ -34,6 +34,9 @@ namespace makapix {
 
     void begin();
 
+    // Artworks put on screens since boot.
+    uint32_t artShown();
+
     // Called by a makapix screen as it draws: returns what to show, and keeps
     // the screen's feed served.
     Showing show(int screen, const Feed &feed);

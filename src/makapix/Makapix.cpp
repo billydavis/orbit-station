@@ -84,6 +84,7 @@ namespace makapix {
         std::vector<FeedState> feeds;
         std::vector<uint32_t> viewQueue;
         uint32_t lastView = 0;
+        volatile uint32_t shownCount = 0;
 
         // Signed, because wantedAt can be 1 ms ahead of now: it's stored with
         // its low bit set so that it's never 0.
@@ -440,6 +441,7 @@ namespace makapix {
                 ScreenState &s = screens[pick];
                 if (s.feed.sameFeed(feed)) {
                     s.art = art;
+                    shownCount++;
                     s.since = millis();
                     s.problem = "";
                 }
@@ -525,6 +527,8 @@ namespace makapix {
         if (playerKey.length() >= 4) out["playerKey"] = "****" + playerKey.substring(playerKey.length() - 4);
         if (pairingProblem.length()) out["problem"] = pairingProblem;
     }
+
+    uint32_t artShown() { return shownCount; }
 
     void forget() { forgetRequested = true; }
 

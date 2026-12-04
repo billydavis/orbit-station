@@ -229,6 +229,7 @@ at the top of the serial log. Each major feature moves the minor number.
 
 | Version | What it added |
 |---------|---------------|
+| 0.5.1 | Fix: Makapix art stuck after a day or two. The font cache was in internal RAM and split the memory HTTPS needs; Makapix now logs why art is stuck |
 | 0.5.0 | The board's own web page: overview, API reference, what's stored, picture gallery and Clear cache |
 | 0.4.0 | The picture control: your own photos and GIFs, one or a slideshow, uploaded from OrbIt Command Center |
 | 0.3.0 | Analog clock faces: built-in faces, face files from Command Center's builder, sweep, second time zone |
