@@ -8,3 +8,13 @@ src/core/BuildStamp.cpp
 src/core/WebPage.cpp
 builds/
 /soak/
+# KiCad
+hardware/**/*-backups/
+hardware/**/fp-info-cache
+hardware/**/*.kicad_prl
+hardware/**/production/
+hardware/**/~*.lck
+hardware/*/out/
+
+# Python bytecode from the board generators
+hardware/__pycache__/
