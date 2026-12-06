@@ -50,7 +50,8 @@ d.part("J7", "DevJ3", "Socket 1x22 2.54mm", SOCK, "C7016042", PIN1_X, -ROW_Y, 27
 
 for i, x0 in enumerate(X0):
     n = i + 1
-    d.part(f"J{n}", "Screen", f"Screen {n}", "Connector_JST:JST_XH_B7B-XH-A_1x07_P2.50mm_Vertical",
+    # One value for all five connectors, so the BOM has one line; the screen number is on the silkscreen.
+    d.part(f"J{n}", "Screen", "JST XH 7P", "Connector_JST:JST_XH_B7B-XH-A_1x07_P2.50mm_Vertical",
            "C144398", x0, CONN_Y, 0, screen_pins(n), "JST XH 7-pin vertical, through-hole (B7B-XH-A)")
     d.part(f"C{8 + n}", "C", "10uF", C0603, "C19702", x0 - 1.6, PARTS_Y, 180, {"1": "+3V3_SCR", "2": "GND"})
     d.part(f"C{3 + n}", "C", "100nF", C0603, "C14663", x0 + 1.6, PARTS_Y, 0, {"1": "+3V3_SCR", "2": "GND"})
@@ -60,7 +61,7 @@ for i, x0 in enumerate(X0):
     d.silk.append((f"SCREEN {n}", x0 + 7.5, CONN_Y - 4.0, 0.8, 0))
 
 # Under the dev board, near its 5V pin: the screen supply.
-d.part("C1", "CP", "470uF 6.3V", "Capacitor_SMD:CP_Elec_6.3x7.7", "C72520", 12.5, -4.5, 0,
+d.part("C1", "CP", "470uF 10V", "Capacitor_SMD:CP_Elec_6.3x7.7", "C19077962", 12.5, -4.5, 0,
        {"1": "+5V", "2": "GND"}, "Bulk on 5V, 6.3 x 7.7 mm (fits under the dev board)")
 d.part("U2", "AMS1117", "AMS1117-3.3", SOT223, "C6186", 20.5, 3.0, 0,
        {"1": "GND", "2": "+3V3_SCR", "3": "+5V"}, "Screen supply")

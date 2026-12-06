@@ -18,3 +18,5 @@ hardware/*/out/
 
 # Python bytecode from the board generators
 hardware/__pycache__/
+hardware/*/.history/
+hardware/*/fabrication-toolkit-options.json

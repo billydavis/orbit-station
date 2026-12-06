@@ -219,7 +219,7 @@ no extra fee; each extended part type adds about $1.50-3 per order.
 | Part | Qty | Package | LCSC | Notes |
 |---|---|---|---|---|
 | AMS1117-3.3 | 1 | SOT-223 | C6186 (basic) | Screen regulator |
-| 470 µF, 6.3 V electrolytic (ROQANG RVT0J471M0607) | 1 | SMD can 6.3 × 7.7 mm | C72520 (extended) | Bulk on 5 V, under the dev board |
+| 470 µF electrolytic: 10 V RS RVT1A471M0607 (version 4), or 6.3 V ROQANG RVT0J471M0607 | 1 | SMD can 6.3 × 7.7 mm | C19077962 (extended; JLC Economic OK) / C72520 (extended; JLC Standard PCBA only) | Bulk on 5 V, under the dev board. Version 4 uses C19077962 so Economic assembly can fit it; versions 1-3 still name C72520 |
 | 22 µF ceramic | 1 | 0805 | C45783 (basic) | Regulator output |
 | 10 µF ceramic | 1 | 0805 | C15850 (basic) | Regulator input |
 | 10 µF ceramic | 5 | 0603 | C19702 (basic) | One per connector |
@@ -357,6 +357,13 @@ JST XH connectors; everything on top, through-hole leads on the back.
   does, "through a Schottky diode".)
 
 ### Version 4: long, connectors on one edge (`v4-long/`)
+
+**Ordered from JLCPCB on 2026-12-06** (Economic assembly, top side), not yet
+built or tested. JLC fits every part except J6/J7, the dev board sockets (out
+of stock there; Sullins PPTC221LFBN-RC soldered by hand). C1 is the 10 V
+C19077962, which Economic assembly allows. In JLC's placement preview, C1 and
+J9 needed their rotations changed from Fabrication Toolkit's output (C1 0°,
+J9 0°); check them again on a re-order.
 
 118 × 43 mm, through-hole sockets and JST XH connectors, version 3's
 additions.
