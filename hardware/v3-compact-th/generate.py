@@ -49,6 +49,7 @@ d.outline = (LEFT, TOP, RIGHT, BOTTOM)
 d.keepouts = [(LEFT, -ROW_Y + 1.5, pin_x[0] + 4.2, ROW_Y - 1.5)]  # under the antenna
 d.widths["VBUS_IN"] = 0.5
 d.solid_zone = {"J8"}  # the USB-C shell pads sit among fine pads: join them to the pours solidly
+d.solid_pads = {("J7", "21"), ("J7", "22"), ("J6", "22")}  # GND pins hemmed in by tracks
 
 SOCK = "Connector_PinSocket_2.54mm:PinSocket_1x22_P2.54mm_Vertical"
 d.part("J6", "DevJ1", "Socket 1x22 2.54mm", SOCK, "", pin_x[0], ROW_Y, 90,
@@ -70,15 +71,15 @@ for i, (x0, cy) in enumerate(SCREENS):
 
 # Under the dev board: the screen supply, the bulk capacitor, the power input's diode.
 d.part("R16", "R", "10k", R0603, "C25804", 13.0, 6.0, 90, {"1": "RST", "2": "+3V3_SCR"}, "RST pull-up")
-d.part("U2", "AMS1117", "AMS1117-3.3", SOT223, "C6186", 15.5, -6.2, 0,
+d.part("U2", "AMS1117", "AMS1117-3.3", SOT223, "C6186", 15.5, -5.8, 0,
        {"1": "GND", "2": "+3V3_SCR", "3": "+5V"}, "Screen supply")
-d.part("C1", "CP", "470uF 6.3V", "Capacitor_SMD:CP_Elec_6.3x7.7", "C72520", 25.6, -5.4, 0,
+d.part("C1", "CP", "470uF 6.3V", "Capacitor_SMD:CP_Elec_6.3x7.7", "C72520", 25.6, -4.4, 0,
        {"1": "+5V", "2": "GND"}, "Bulk on 5V, 6.3 x 7.7 mm (fits under the dev board)")
-d.part("C2", "C", "10uF", C0805, "C15850", 14.0, -1.4, 0, {"1": "+5V", "2": "GND"}, "Regulator input")
-d.part("C3", "C", "22uF", C0805, "C45783", 18.2, -1.4, 0, {"1": "+3V3_SCR", "2": "GND"}, "Regulator output")
+d.part("C2", "C", "10uF", C0805, "C15850", 14.0, -0.9, 0, {"1": "+5V", "2": "GND"}, "Regulator input")
+d.part("C3", "C", "22uF", C0805, "C45783", 18.2, -0.9, 0, {"1": "+3V3_SCR", "2": "GND"}, "Regulator output")
 
 # Power input: USB-C, power only. 5.1k on each CC pin asks the charger for 5 V (up to 3 A).
-USB_Y = 7.6
+USB_Y = 8.0
 d.part("J8", "USBC", "USB-C power", "Connector_USB:USB_C_Receptacle_GCT_USB4125-xx-x_6P_TopMnt_Horizontal",
        "", RIGHT - 3.4, USB_Y, 90,
        {"A9": "VBUS_IN", "B9": "VBUS_IN", "A5": "CC1", "B5": "CC2", "A12": "GND", "B12": "GND", "SH": "GND"},
@@ -90,13 +91,14 @@ d.part("R19", "R", "5.1k", R0603, "C23186", DEV_RIGHT - 1.4, USB_Y + 3.0, 90, {"
 
 # Expansion header, beside the dev board's USB end.
 HDR_X = RIGHT - 2.4
+HDR_Y = -12.0  # pin 1
 d.part("J9", "Conn6", "Expansion", "Connector_PinHeader_2.54mm:PinHeader_1x06_P2.54mm_Vertical", "C37208",
-       HDR_X, -13.8, 0, {"1": "+3V3_SCR", "2": "GND", "3": "I2C_SDA", "4": "I2C_SCL", "5": "EXP_IO6", "6": "EXP_IO7"},
+       HDR_X, HDR_Y, 0, {"1": "+3V3_SCR", "2": "GND", "3": "I2C_SDA", "4": "I2C_SCL", "5": "EXP_IO6", "6": "EXP_IO7"},
        "Expansion: 3V3, GND, I2C, two GPIOs (IO4-IO7). Not used by the firmware")
 d.part("R20", "R", "4.7k", R0603, "C23162", HDR_X - 3.0, -8.7, 90, {"1": "I2C_SDA", "2": "+3V3_SCR"}, "I2C pull-up")
 d.part("R21", "R", "4.7k", R0603, "C23162", HDR_X - 3.0, -5.0, 90, {"1": "I2C_SCL", "2": "+3V3_SCR"}, "I2C pull-up")
 for k, label in enumerate(["3V3", "GND", "SDA", "SCL", "IO6", "IO7"]):
-    d.silk.append((label, HDR_X - 5.3 if k < 2 else HDR_X - 5.8, -13.8 + 2.54 * k, 0.8, 0))
+    d.silk.append((label, HDR_X - 5.3 if k < 2 else HDR_X - 5.8, HDR_Y + 2.54 * k, 0.8, 0))
 
 d.part("D1", "LED", "LED", LED0603, "C2286", -26.0, -GAP_Y + 0.4, 0, {"1": "GND", "2": "LED_A"}, "Screen power LED")
 d.part("R17", "R", "1k", R0603, "C21190", -23.0, -GAP_Y + 0.4, 180, {"1": "+3V3_SCR", "2": "LED_A"})
@@ -113,7 +115,7 @@ d.part("H2", "Hole", "M3", HOLE, "", -17.5, 0.0, 0, {},
 d.silk += [("ORBIT STATION v3", -3.0, -ROW_Y + 4.5, 1.2, 0), ("AGPL-3.0", -3.0, -ROW_Y + 6.3, 0.8, 0),
            ("Screen pin 1 = VCC", -10.0, -ROW_Y + 8.0, 0.8, 0),
            ("3V3: no connection", pin_x[0] + 7.0, ROW_Y - 3.6, 0.8, 0),
-           ("<- ANTENNA", LEFT + 1.2, 0, 1.0, 90), ("5V IN", RIGHT - 4.0, USB_Y + 6.4, 0.8, 0)]
+           ("<- ANTENNA", LEFT + 1.2, 0, 1.0, 90), ("5V IN", DEV_RIGHT + 0.9, USB_Y, 0.8, 90)]
 d.fab.append((DEV_RIGHT - DEV_LENGTH, -DEV_WIDTH / 2, DEV_RIGHT, DEV_WIDTH / 2))
 d.fab_text.append(("Dev board (ESP32-S3 N16R8)", 0, 0, 1.0))
 
@@ -125,9 +127,10 @@ d.notes += [(25.4, 147.32, "Power in: USB-C, 5 V only, through D2 so it can't fe
             (25.4, 152.4, "If the dev board ties its 5V pin straight to its own USB, don't plug both in at once.", 1.8),
             (114.3, 147.32, "Expansion: I2C on IO4/IO5 (4.7k pull-ups), spare IO6/IO7. Firmware doesn't use it.", 1.8)]
 
-ROUTE = (["+5V", "VBUS_IN", "SCLK", "MOSI"] + [f"SCL{n}" for n in range(1, 6)] + [f"SDA{n}" for n in range(1, 6)]
-         + [f"CS{n}" for n in range(1, 6)] + ["DC", "RST", "CC1", "CC2", "I2C_SDA", "I2C_SCL", "EXP_IO6",
-                                              "EXP_IO7", "LED_A"] + [f"SENSE{n}" for n in range(1, 6)])
+# The expansion nets go early: they cross the whole board to the header and get boxed in otherwise.
+ROUTE = (["+5V", "VBUS_IN", "EXP_IO6", "EXP_IO7", "I2C_SDA", "I2C_SCL", "SCLK", "MOSI"]
+         + [f"SCL{n}" for n in range(1, 6)] + [f"SDA{n}" for n in range(1, 6)]
+         + [f"CS{n}" for n in range(1, 6)] + ["DC", "RST", "CC1", "CC2", "LED_A"] + [f"SENSE{n}" for n in range(1, 6)])
 
 if __name__ == "__main__":
     d.run(ROUTE)

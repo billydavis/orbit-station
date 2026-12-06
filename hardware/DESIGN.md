@@ -230,8 +230,8 @@ no extra fee; each extended part type adds about $1.50-3 per order.
 | LED, red | 1 | 0603 | C2286 (basic) | Power LED |
 | JST B7B-PH-SM4-TB | 5 | SMD, vertical | C495700 | Screen connectors, version 1 |
 | JST B7B-XH-A | 5 | Through-hole, vertical | C144398 | Screen connectors, versions 2 and 3 (not the B7B-XH-AM, C161874) |
-| USB-C 6-pin power-only receptacle | 1 | SMD, horizontal | C456012 or C668623 (SHOU HAN TYPE-C 6P), not yet in the layout | Power input, versions 2 and 3. The layouts still have the GCT USB4125 footprint, which these probably don't fit: swap the footprint before ordering |
-| SS34 Schottky, 3 A 40 V | 1 | SMA | C8678 (basic) | Power input diode, versions 2 and 3 |
+| USB-C 6-pin power-only receptacle, GCT USB4125-GF-A | 1 | SMD + through-hole shell, horizontal | C3151650 (extended; low LCSC stock, about 68 when checked) | Power input. Version 4 has it; versions 2 and 3 use the same footprint and can take the same number. KiCad's footprint is drawn for this exact part. Cheaper clones (SHOU HAN TYPE-C 6P, C456012 / C668623) would need their own footprint |
+| SS34 Schottky, 3 A 40 V | 1 | SMA | C8678 (basic) | Power input diode, versions 2, 3 and 4 |
 | 5.1 kΩ | 2 | 0603 | C23186 (basic) | USB-C CC pull-downs, versions 2 and 3 |
 | 4.7 kΩ | 2 | 0603 | C23162 (basic) | I2C pull-ups, versions 2 and 3 |
 | Pin header 1 × 6, 2.54 mm, male (BOOMELE 2.54-1x6P) | 1 | Through-hole | C37208 | Expansion header, versions 2 and 3 (can be left off) |
@@ -349,12 +349,12 @@ JST XH connectors; everything on top, through-hole leads on the back.
   is a little higher carries the load, so with a PC on the dev board and a
   charger on the carrier, the PC may still supply most of the current. If
   that matters, a charger on the carrier alone is the cleanest.
-- **Check before ordering:** Lonely Binary's page doesn't say whether the
-  board has those diodes. Look for a small diode next to each of its USB-C
-  sockets, or power it from one USB socket and measure the 5V pin: about
-  4.6-4.8 V means a diode, the full USB voltage means a direct link. Without
-  diodes, the carrier's USB-C would also reach the PC's USB port when both are
-  plugged in, so don't plug both in at once.
+- **Checked 2026-12-05:** the dev board's 5V pin reads 4.61 V powered from
+  its native USB port and 4.60 V from its UART port, about 0.4 V under the USB
+  supply: a Schottky diode on each port, so the supplies
+  are diode-OR'd and the carrier's USB-C can be plugged in alongside the dev
+  board's USB. (Lonely Binary's S3 page doesn't say; its classic ESP32 page
+  does, "through a Schottky diode".)
 
 ### Version 4: long, connectors on one edge (`v4-long/`)
 
@@ -384,20 +384,29 @@ Binary's own pinout page for the S3 Gold board pin for pin (their L1-L22 and
 R1-R22, https://learn.lonelybinary.com/pinouts/esp32-s3). Like Espressif's
 DevKitC-1, it has two USB-C sockets: the ESP32-S3's own USB (GPIO19/20) and a
 USB-UART bridge (GPIO43/44). The page doesn't give the board's size, the row
-spacing, or which end pin 1 is at, so those are still the DevKitC-1's
-figures: 2 × 22 pins, rows 25.4 mm apart, 62.74 × 28 mm, pin 1 (3V3) at the
-antenna end. Measure them on the real board (and its pinout PDF on the same
-site), correct `DEV_*` if needed, and run the scripts again.
+spacing, or which end pin 1 is at. Measured with calipers on 2026-12-05: the
+rows are **22.86 mm (0.9") apart**, not the DevKitC-1's 25.4 mm (23.6 mm
+outside to outside across, 53.9 mm along a row, so 2.54 mm pitch). A 1:1 print
+made with 25.4 mm didn't line up; all four layouts now use 22.86 mm. The board's
+size (62.74 × 28 mm) and pin 1 (3V3) at the antenna end are still the
+DevKitC-1's figures. Lonely Binary's pinout image (2026-12-05) confirms every
+pin of both rows and pin 1 (3V3) at the antenna end, opposite the two USB-C
+sockets. The board itself measures 62.6 × 25.6 mm, 70.2 mm long counting the
+antenna and USB sockets that stick out past its ends. A true 1:1 print of
+version 4 (2026-12-06) lined up with every pin, so the footprint matches the
+real board.
 
 ## Before ordering
 
-- [ ] Version 3: the dev board's 5V pin checked for a diode from its USB (above)
+- [x] Dev board's 5V pin has a diode from its USB on each port (4.61 V native USB, 4.60 V UART)
 - [ ] Screen current measured and the budget filled in
-- [ ] Dev board pins and row spacing measured, footprint checked by printing
-      the PCB at 1:1 and pressing the board's pins through the paper
-- [ ] Antenna clear of copper
-- [ ] Dev board 3V3 pin not connected to anything
-- [ ] Each connector's pin 1 and screen number on the silkscreen, matching the
+- [x] Dev board row spacing measured (22.86 mm) and pitch confirmed (2.54 mm)
+- [x] Pin 1 (3V3) at the antenna end, every pin name matched (Lonely Binary's image)
+- [x] Dev board size measured (62.6 × 25.6 mm, 70.2 mm with antenna and USB)
+- [x] Footprint checked on a true 1:1 print (2026-12-06): every pin lines up
+- [x] Antenna clear of copper (a keep-out in every layout)
+- [x] Dev board 3V3 pin not connected to anything
+- [x] Each connector's pin 1 and screen number on the silkscreen, matching the
       firmware's order (J1 = GPIO 10 ... J5 = GPIO 16)
-- [ ] DRC and ERC clean in KiCad
+- [x] DRC and ERC clean in KiCad (all four layouts, 2026-12-05)
 - [ ] Gerbers checked in the manufacturer's viewer

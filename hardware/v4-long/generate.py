@@ -72,9 +72,9 @@ d.part("H1", "Hole", "M3", HOLE, "", 4.0, 0.0, 0, {}, "Under the dev board")
 # Right end: USB-C power in, opening on the right edge, its CC resistors and diode behind it.
 USB_Y = -3.0
 d.part("J8", "USBC", "USB-C power", "Connector_USB:USB_C_Receptacle_GCT_USB4125-xx-x_6P_TopMnt_Horizontal",
-       "", RIGHT - 3.4, USB_Y, 90,
+       "C3151650", RIGHT - 3.4, USB_Y, 90,
        {"A9": "VBUS_IN", "B9": "VBUS_IN", "A5": "CC1", "B5": "CC2", "A12": "GND", "B12": "GND", "SH": "GND"},
-       "USB-C receptacle, power only (GCT USB4125 or equivalent 6-pin)")
+       "USB-C receptacle, power only: GCT USB4125-GF-A, the part this footprint is drawn for")
 d.part("R18", "R", "5.1k", R0603, "C23186", RIGHT - 9.3, USB_Y - 3.3, 90, {"1": "CC1", "2": "GND"}, "USB-C CC1")
 d.part("R19", "R", "5.1k", R0603, "C23186", RIGHT - 9.3, USB_Y + 3.3, 90, {"1": "CC2", "2": "GND"}, "USB-C CC2")
 d.part("D2", "D", "SS34", "Diode_SMD:D_SMA", "C8678", RIGHT - 12.2, USB_Y + 2.0, 90, {"1": "+5V", "2": "VBUS_IN"},

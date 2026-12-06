@@ -59,7 +59,7 @@ d.part("U2", "AMS1117", "AMS1117-3.3", SOT223, "C6186", 24.0, 4.6, 0,
        {"1": "GND", "2": "+3V3_SCR", "3": "+5V"}, "Screen supply")
 d.part("C1", "CP", "470uF 6.3V", "Capacitor_SMD:CP_Elec_6.3x7.7", "C72520", 24.6, -4.6, 0,
        {"1": "+5V", "2": "GND"}, "Bulk on 5V, 6.3 x 7.7 mm (fits under the dev board)")
-d.part("C2", "C", "10uF", C0805, "C15850", 16.8, 7.4, 0, {"1": "+5V", "2": "GND"}, "Regulator input")
+d.part("C2", "C", "10uF", C0805, "C15850", 16.8, 7.0, 0, {"1": "+5V", "2": "GND"}, "Regulator input")
 d.part("C3", "C", "22uF", C0805, "C45783", 16.8, 4.2, 0, {"1": "+3V3_SCR", "2": "GND"}, "Regulator output")
 d.part("D1", "LED", "LED", LED0603, "C2286", -25.0, -GAP_Y + 0.6, 0, {"1": "GND", "2": "LED_A"}, "Screen power LED")
 d.part("R17", "R", "1k", R0603, "C21190", -22.0, -GAP_Y + 0.6, 180, {"1": "+3V3_SCR", "2": "LED_A"})

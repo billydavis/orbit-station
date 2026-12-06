@@ -39,11 +39,12 @@ BOTTOM = PIN1_Y + 18.0 + 0.3
 PITCH = 9.0
 X0 = [12.6 + PITCH * k for k in range(5)]  # each connector's pin column
 HDR_X = RIGHT - 2.3
-SER_Y = 9.0  # each screen's two SPI resistors, under the dev board just above its connector
+SER_Y = 8.6  # each screen's two SPI resistors, under the dev board just above its connector
 d.outline = (LEFT, TOP, RIGHT, BOTTOM)
 d.keepouts = [(PIN1_X - 4.2, -ROW_Y + 1.5, RIGHT, ROW_Y - 1.5)]  # under the antenna
 d.widths["VBUS_IN"] = 0.5
 d.solid_zone = {"J8"}
+d.solid_pads = {("J9", "2")}  # the header's GND pin, hemmed in by tracks
 
 SOCK = "Connector_PinSocket_2.54mm:PinSocket_1x22_P2.54mm_Vertical"
 d.part("J6", "DevJ1", "Socket 1x22 2.54mm", SOCK, "", PIN1_X, ROW_Y, 270,
@@ -99,15 +100,15 @@ for k, label in enumerate(["3V3", "GND", "SDA", "SCL", "IO6", "IO7"]):
 # Under the dev board, by the J7 row's sense pins: the test points (reach them with the dev board
 # unplugged, or probe its own pins).
 TP_COLS = [35.6, 38.6, 41.6, 44.6]
-TP_ROWS = [-9.0, -5.6, -2.2]
+TP_ROWS = [-8.2, -4.8, -1.4]
 for i, (net, label) in enumerate(TPS):
     d.part(f"TP{i + 1}", "TP", label, TP_PAD, "", TP_COLS[i % 4], TP_ROWS[i // 4], 0, {"1": net}, "Test point")
     d.silk.append((label, TP_COLS[i % 4], TP_ROWS[i // 4] + 1.6, 0.8, 0))
-d.part("H1", "Hole", "M3", HOLE, "", 4.0, -7.2, 0, {}, "Under the dev board")
+d.part("H1", "Hole", "M3", HOLE, "", 4.0, -6.0, 0, {}, "Under the dev board")
 d.part("H2", "Hole", "M3", HOLE, "", 50.0, -5.5, 0, {}, "Under the dev board")
 d.part("H3", "Hole", "M3", HOLE, "", 3.8, BOTTOM - 3.8, 0, {})
 
-d.silk += [("ORBIT STATION v2", 25.0, -9.6, 1.2, 0), ("AGPL-3.0", 27.0, -8.0, 0.8, 0),
+d.silk += [("ORBIT STATION v2", 25.0, -8.9, 1.2, 0), ("AGPL-3.0", 27.0, -7.3, 0.8, 0),
            ("Screen pin 1 = VCC", 36.0, 5.4, 0.8, 0), ("3V3 N/C", 56.0, SOCK_EDGE + 1.2, 0.8, 0)]
 d.fab.append((0.0, -DEV_WIDTH / 2, DEV_LENGTH, DEV_WIDTH / 2))
 d.fab_text.append(("Dev board (ESP32-S3 N16R8)", DEV_LENGTH / 2, 0, 1.0))

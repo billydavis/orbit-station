@@ -26,14 +26,16 @@ CLI = os.path.join(KICAD, "bin", "kicad-cli.exe")
 FPLIB = os.path.join(KICAD, "share", "kicad", "footprints")
 
 # ---------------------------------------------------------------------------
-# The dev board, shared by every layout. Pin names checked against Lonely Binary's S3 Gold
-# pinout page (L1-L22 = DEV_J1, R1-R22 = DEV_J3) on 2026-12-04. The size, row spacing and
-# pin-1 end are still Espressif's ESP32-S3-DevKitC-1 figures: measure the real board.
+# The dev board, shared by every layout: Lonely Binary's ESP32-S3 Gold. Pin names and pin 1
+# (3V3, antenna end) checked against its pinout page and image (L1-L22 = DEV_J1, R1-R22 =
+# DEV_J3); row spacing and size measured with calipers on 2026-12-05; a 1:1 print lined up
+# with every pin on 2026-12-06.
 DEV_PINS = 22
 DEV_PITCH = 2.54
-DEV_ROW_SPACING = 25.4
-DEV_LENGTH = 62.74
-DEV_WIDTH = 28.0
+DEV_ROW_SPACING = 22.86  # measured on the Lonely Binary board 2026-12-05 (0.9"); the DevKitC-1 is 25.4
+DEV_LENGTH = 62.6  # the board itself
+DEV_WIDTH = 25.6
+DEV_OVERALL = 70.2  # with the antenna and USB sockets sticking out past both ends
 DEV_END_TO_PIN = (DEV_LENGTH - (DEV_PINS - 1) * DEV_PITCH) / 2  # board end to the last pin
 # Silkscreen names, pin 1 first. Row "J1" carries every signal; row "J3" is the other one.
 DEV_J1 = ["3V3", "3V3", "RST", "IO4", "IO5", "IO6", "IO7", "IO15", "IO16", "IO17", "IO18",
@@ -491,8 +493,9 @@ class Design:
         self.widths = {"+5V": 0.5}
         self.multi_via = {("U2", "2"): 3}  # pads that get more than one via to their plane
         self.notes = list(SCH_NOTES)
-        self.solid_zone = set()
-        self.qr = []  # (text, x, y, size): QR codes on the silkscreen (no vias under them)  # footprints whose pads join the pours without thermal spokes
+        self.solid_zone = set()  # footprints whose pads join the pours without thermal spokes
+        self.solid_pads = set()  # (ref, pad): single pads that join the pours solidly (no room for spokes)
+        self.qr = []  # (text, x, y, size): QR codes on the silkscreen (no vias under them)
 
     def part(self, ref, sym, value, fp, lcsc, x, y, rot, pins, desc=""):
         self.parts.append(dict(ref=ref, sym=sym, value=value, fp=fp, lcsc=lcsc, x=x, y=y, rot=rot,
@@ -667,6 +670,8 @@ class Design:
             board.Add(fp)
             fps[p["ref"]] = fp
             for pad in fp.Pads():
+                if (p["ref"], pad.GetNumber()) in self.solid_pads:
+                    pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
                 n = pin_net.get((p["ref"], pad.GetNumber()))
                 if n:
                     pad.SetNet(board.FindNet(n))
