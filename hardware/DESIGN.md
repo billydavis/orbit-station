@@ -235,7 +235,7 @@ no extra fee; each extended part type adds about $1.50-3 per order.
 | 5.1 kΩ | 2 | 0603 | C23186 (basic) | USB-C CC pull-downs, versions 2 and 3 |
 | 4.7 kΩ | 2 | 0603 | C23162 (basic) | I2C pull-ups, versions 2 and 3 |
 | Pin header 1 × 6, 2.54 mm, male (BOOMELE 2.54-1x6P) | 1 | Through-hole | C37208 | Expansion header, versions 2 and 3 (can be left off) |
-| Female socket, 2.54 mm, 1 × 22, 8.5 mm tall | 2 | Through-hole (v2, v3) / SMD (v1) | none found | For the dev board. LCSC has no 22-pin one; buy them elsewhere and solder them yourself, or use a 1 × 20 (C124410) plus a 1 × 2 (C124411) of the same series in each row. SMD 22-pin sockets are hard to find anywhere, another point for version 3 |
+| Female socket, 2.54 mm, 1 × 22, 8.5 mm tall: Sullins NPPC221LFBN-RC | 2 | Through-hole (v2, v3, v4) / SMD (v1) | C7016042 (extended; gold, 8.51 mm; JLC can assemble it) | For the dev board. Version 4 has the number; versions 2 and 3 take the same part. JLC keeps parts bought for assembly and won't ship them loose, so to solder them yourself buy the Sullins PPTC221LFBN-RC (tin, 8.51 mm) from DigiKey or Mouser. Older fallback: a 1 × 20 (C124410) plus a 1 × 2 (C124411) per row. SMD 22-pin sockets are hard to find anywhere |
 
 ## Open decisions
 

@@ -43,9 +43,9 @@ d.widths["VBUS_IN"] = 0.5
 d.solid_zone = {"J8"}
 
 SOCK = "Connector_PinSocket_2.54mm:PinSocket_1x22_P2.54mm_Vertical"
-d.part("J6", "DevJ1", "Socket 1x22 2.54mm", SOCK, "", PIN1_X, ROW_Y, 270,
+d.part("J6", "DevJ1", "Socket 1x22 2.54mm", SOCK, "C7016042", PIN1_X, ROW_Y, 270,
        dev_nets(DEV_J1, EXP), "Dev board header J1 (all the screen signals, 5V, expansion)")
-d.part("J7", "DevJ3", "Socket 1x22 2.54mm", SOCK, "", PIN1_X, -ROW_Y, 270,
+d.part("J7", "DevJ3", "Socket 1x22 2.54mm", SOCK, "C7016042", PIN1_X, -ROW_Y, 270,
        dev_nets(DEV_J3), "Dev board header J3 (GND, sense pins)")
 
 for i, x0 in enumerate(X0):
