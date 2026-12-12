@@ -1,5 +1,6 @@
 #include "PictureControl.h"
 #include "makapix/Artwork.h"
+#include "orbit/Loader.h"
 #include "orbit/Pictures.h"
 #include "orbit/Transition.h"
 #include "ui/Text.h"
@@ -25,14 +26,7 @@ namespace orbit {
         constexpr uint32_t SPINNER_MS = 50;
         const char *const ORDERS[] = {"list", "shuffle", nullptr};
 
-        // ---- The loader: decodes pictures and frames off the render task ----
-
-        struct Job {
-            PictureControl::Screen *screen;
-            int index;
-            bool frame; // an animation's next frame, not the next picture
-        };
-        QueueHandle_t jobs = nullptr;
+        // ---- On the loader: decodes pictures and frames off the render task ----
 
         LGFX_Sprite *newSprite() {
             auto *s = new LGFX_Sprite();
@@ -165,37 +159,19 @@ namespace orbit {
             s.frameState = PictureControl::Ready;
         }
 
-        void loaderTask(void *) {
-            Job job;
-            for (;;) {
-                if (xQueueReceive(jobs, &job, portMAX_DELAY) != pdTRUE) continue;
-                if (job.frame) loadFrame(*job.screen);
-                else loadPicture(*job.screen, job.index);
-            }
-        }
-
-        void startLoader() {
-            if (jobs) return;
-            jobs = xQueueCreate(12, sizeof(Job)); // each screen asks for one picture and one frame at most
-            // Internal RAM. Decoding a 240x240 picture or GIF frame used at
-            // most ~3.4 KB (lossless WebP the most); loadPicture() logs it.
-            xTaskCreatePinnedToCore(loaderTask, "pictures", 12288, nullptr, 1, nullptr, 1);
-        }
+        void pictureJob(void *screen, int index) { loadPicture(*(PictureControl::Screen *) screen, index); }
+        void frameJob(void *screen, int) { loadFrame(*(PictureControl::Screen *) screen); }
 
         // Asks the loader for hash in the screen's ahead buffer.
         void request(PictureControl::Screen &s, int index, const String &hash) {
-            startLoader();
             s.ahead.hash = hash;
             s.state = PictureControl::Loading;
-            Job job = {&s, index, false};
-            if (xQueueSend(jobs, &job, 0) != pdTRUE) s.state = PictureControl::Idle; // full: asked again next tick
+            if (!loader::post(pictureJob, &s, index)) s.state = PictureControl::Idle; // full: asked again next tick
         }
 
         void requestFrame(PictureControl::Screen &s, int index) {
-            startLoader();
             s.frameState = PictureControl::Loading;
-            Job job = {&s, index, true};
-            if (xQueueSend(jobs, &job, 0) != pdTRUE) s.frameState = PictureControl::Idle;
+            if (!loader::post(frameJob, &s, index)) s.frameState = PictureControl::Idle;
         }
 
         bool contains(const std::vector<String> &v, const String &x) { return std::find(v.begin(), v.end(), x) != v.end(); }

@@ -8,6 +8,7 @@
 #include "controls/CountdownControl.h"
 #include "controls/CustomControl.h"
 #include "controls/GaugeControl.h"
+#include "controls/GiphyControl.h"
 #include "controls/MakapixControl.h"
 #include "controls/PictureControl.h"
 #include "controls/ScreensaverControl.h"
@@ -44,10 +45,11 @@ namespace orbit {
         MakapixControl makapixControl;
         ClaudeUsageControl claudeUsageControl;
         PictureControl pictureControl;
+        GiphyControl giphyControl;
         Control *const CONTROLS[] = {&blankControl,      &timeControl,        &analogClockControl, &gaugeControl,
                                      &sysMonitorControl, &countdownControl,   &customControl,      &screensaverControl,
                                      &weatherControl,    &tickerControl,      &makapixControl,     &claudeUsageControl,
-                                     &pictureControl};
+                                     &pictureControl,    &giphyControl};
         constexpr int BLANK = 0;
 
         // Every control orbit-api v1 defines. Ones not in CONTROLS yet are

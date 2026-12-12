@@ -1,6 +1,7 @@
 #include "Feeds.h"
 #include "core/Health.h"
 #include "core/Settings.h"
+#include "giphy/Giphy.h"
 #include "net/NetLock.h"
 #include <ArduinoJson.h>
 #include <HTTPClient.h>
@@ -189,12 +190,15 @@ namespace feeds {
                 }
                 if (location.length()) fetchWeather(location, metric, s.weatherApiKey);
                 if (symbol.length()) fetchQuote(symbol, s.tickerApiKey);
+                // Giphy's lists and GIFs, when weather and prices have nothing due.
+                if (location.isEmpty() && symbol.isEmpty()) giphy::serve(s.giphyApiKey);
             }
         }
     }
 
     void begin() {
         lock = xSemaphoreCreateMutex();
+        giphy::begin(); // served from this task
         xTaskCreatePinnedToCore(task, "feeds", 12288, nullptr, 1, nullptr, 1);
     }
 

@@ -929,6 +929,90 @@ scrolled past the error.
   finish within 20 s ("download cut short") and were skipped. Memory was fine
   throughout; probably Makapix's side.
 
+### Giphy control (board done)
+
+Animated GIFs from Giphy (api.giphy.com) on a screen, changing every so
+often, as `makapix` does with pixel art.
+
+**Decided (2026-12-12):**
+- Feeds: `trending` and `search` (with `query`). Stickers maybe later.
+- Added the same day: `random` (`query` an optional tag) and
+  `trendingSearches` (Giphy's hot search terms, listed hourly, 4 GIFs of
+  each in turn). Random costs an API call per GIF, so it changes at most
+  every 40 s (90 calls an hour). One giphy screen is the expected use;
+  Command Center warns when several screens are on it.
+- Framing: `fill` (default; the short side spans 240, the middle square
+  shows, captions at the edges can be cut) or `fit` (the whole GIF inside
+  the 240 square, black around it; the circle still trims its corners).
+- Screens on the same feed each show a different GIF, as Makapix does.
+- The key is a board setting, `giphyApiKey`, in NVS like the weather and
+  ticker keys (masked in GET, flagged secret on the Stored tab).
+
+**What the samples showed (2026-12-12, scratchpad, not the board):**
+- Giphy's GIFs come at 200 px (`fixed_height` for wide ones, `fixed_width`
+  for tall), slightly soft at 240. GIF files ran 20 KB-6 MB (median about
+  1 MB) for 1-203 frames; the WebP versions are 2-4x smaller, but the
+  picture control measured animated WebP at 300-470 ms a frame, far too slow
+  to play, so GIF it is.
+- The API lists each rendition's size and frame count up front, so a GIF
+  too big is skipped before downloading. Each rendition has a
+  `_downsampled` GIF too (fewer frames, far smaller): the fallback when the
+  full one is over the cap. Frame counts aren't always right.
+- The `rating` filter rates content, not topic: news GIFs still trend.
+- Beta keys allow about 100 calls an hour; a list call returns 50 GIFs.
+
+**How it works:**
+- `giphy/Giphy` (network side) runs on the Feeds task, which already makes
+  HTTPS requests one at a time, rather than a task of its own: no new stack
+  in internal RAM. It fetches each feed's list (50 at a time, trending again
+  after an hour), and when a screen's GIF is due, downloads the next one that
+  fits (`fixed_*` up to 1.5 MB, else `fixed_*_downsampled`) into PSRAM,
+  leaving 1 MB of PSRAM free as Makapix does, and opens it with `GifPlayer`.
+- The control plays it like the picture control plays a GIF: the file stays
+  compressed, and the picture loader (core 1) decodes one frame at a time
+  onto the GIF's own canvas, then scales it into a 240x240 sprite; the render
+  task swaps finished frames in. The picture loader becomes shared
+  (`orbit/Loader`) so this costs no new stack either.
+- params (all settings, saved; nothing live): `feed`, `query`, `rating`
+  (`g` default, `pg`, `pg-13`, `r`), `changeSeconds` (60, 10-86400), `fit`,
+  `transition`. GET adds the GIF showing (`gif`: id and title), which is
+  state, not params, so it's never saved.
+- PSRAM per giphy screen: the GIF file (up to 1.5 MB), its canvas (80-140
+  KB) and two 240x240 sprites (230 KB).
+
+**Board steps:**
+1. Settings key, the shared loader, `giphy/Giphy`, the control, the web
+   page's API docs and Stored tab. Check on one screen, then all five:
+   trending and search, fill and fit, changes and transitions, frame rates,
+   PSRAM and the largest internal block, no layout save on a GIF change.
+   Done, checked on the board (2026-12-12; screen 2 trending every 30 s,
+   screen 3 searching "cats" with `fit` every 60 s, Makapix on the others):
+   - GIFs come and go on time (change time + download), each screen
+     reports its `gif`, and a GIF change never saves the layout. A GIF over
+     1.5 MB came as its `_downsampled` version (Dog Smile: 6 MB -> 239 KB).
+   - Downloads are slow: 60-70 KB/s (38 KB in 2 s, 636 KB in 11.5 s, 1.5 MB
+     in 22.7 s), which holds the Feeds task (weather, prices) that long.
+     Probably the TCP window, not Giphy; Makapix will see the same.
+   - Frame rates: GIF screens 13-40 fps; with big GIFs changing most of
+     each frame the sender runs ~95% busy and other screens dip to ~10 fps.
+   - Bug found: each listed GIF's id, title and URL (~170 characters) were
+     Strings, so three small internal-RAM blocks per GIF, 50 a feed, held
+     for good: free internal RAM fell from 131 to 103 KB, the largest block
+     from 76 to 43 KB (11 KB with TLS open). Now fixed-size fields (a page
+     is one PSRAM block), lists are parsed with a PSRAM allocator, and the
+     control builds its feed only when the params change, not per frame:
+     130 KB free, largest 73-75 KB, never under 58 KB with TLS open.
+   - Also found: a key with a stray character (a bad paste) reached the URL
+     and Giphy answered 400, logged as "can't reach Giphy".
+2. Docs: README control table, `docs/giphy.md` if needed, version 0.6.0.
+   Done: the README's control table, keys, source layout, credits and
+   Versions (0.6.0). No `docs/giphy.md`: the params fit in the README and
+   the board's page, and there's no upload API to describe.
+
+**Command Center:** done (0.3.0): a `GiphyForm` with all four feeds, a
+warning when several screens are on giphy, and the docs. The key isn't in
+it: Command Center has no board settings page yet.
+
 ## Open decisions
 
 - None right now.

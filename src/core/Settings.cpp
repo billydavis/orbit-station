@@ -31,6 +31,7 @@ namespace settings {
         v.weatherApiKey = prefs.getString("weatherKey", "");
         v.weatherLocation = prefs.getString("weatherLoc", "");
         v.tickerApiKey = prefs.getString("tickerKey", "");
+        v.giphyApiKey = prefs.getString("giphyKey", "");
         prefs.end();
         current = v;
         timekeeper::setTimezone(v.timezone);
@@ -68,9 +69,9 @@ namespace settings {
             }
             next.metric = u == "metric";
         }
-        const char *keyFields[] = {"weatherApiKey", "tickerApiKey", "weatherLocation"};
-        String *keyValues[] = {&next.weatherApiKey, &next.tickerApiKey, &next.weatherLocation};
-        for (int i = 0; i < 3; i++) {
+        const char *keyFields[] = {"weatherApiKey", "tickerApiKey", "giphyApiKey", "weatherLocation"};
+        String *keyValues[] = {&next.weatherApiKey, &next.tickerApiKey, &next.giphyApiKey, &next.weatherLocation};
+        for (int i = 0; i < 4; i++) {
             JsonVariantConst k = req[keyFields[i]];
             if (k.isNull()) continue;
             if (!k.is<const char *>() || k.as<String>().length() > 128) {
@@ -91,6 +92,7 @@ namespace settings {
         if (next.metric != current.metric) saved &= prefs.putBool("metric", next.metric) > 0;
         if (next.weatherApiKey != current.weatherApiKey) saved &= saveString(prefs, "weatherKey", next.weatherApiKey);
         if (next.tickerApiKey != current.tickerApiKey) saved &= saveString(prefs, "tickerKey", next.tickerApiKey);
+        if (next.giphyApiKey != current.giphyApiKey) saved &= saveString(prefs, "giphyKey", next.giphyApiKey);
         if (next.weatherLocation != current.weatherLocation) saved &= saveString(prefs, "weatherLoc", next.weatherLocation);
         prefs.end();
 
@@ -105,6 +107,7 @@ namespace settings {
         out["units"] = v.metric ? "metric" : "imperial";
         out["weatherApiKey"] = masked(v.weatherApiKey);
         out["tickerApiKey"] = masked(v.tickerApiKey);
+        out["giphyApiKey"] = masked(v.giphyApiKey);
         out["weatherLocation"] = v.weatherLocation;
         out["timeSet"] = timekeeper::isSet();
     }

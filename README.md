@@ -3,7 +3,7 @@
 
   <h1>Orbit Station</h1>
 
-  <p>Five round screens on an ESP32-S3,<br><strong>each one showing whatever you send it</strong><br>— clocks, gauges, weather, prices, countdowns, live PC stats, your own drawings, or animated pixel art from <a href="https://makapix.club">Makapix Club</a>.</p>
+  <p>Five round screens on an ESP32-S3,<br><strong>each one showing whatever you send it</strong><br>— clocks, gauges, weather, prices, countdowns, live PC stats, your own drawings, animated pixel art from <a href="https://makapix.club">Makapix Club</a>, or trending GIFs from <a href="https://giphy.com">Giphy</a>.</p>
 
   <p>
     <img src="https://img.shields.io/badge/ESP32--S3-N16R8-E7352C?logo=espressif&logoColor=white" />
@@ -156,12 +156,13 @@ curl -X POST http://orbit-station-xx.local/orbit/api/v1/screens/2 \
 | `makapix`     | Animated pixel art from Makapix Club, crisp or filling the screen, with a transition between pieces (`transition`: `random`, `none`, or an effect listed in `/orbit/api/v1/capabilities`)                                             |
 | `claudeUsage` | Claude session and weekly limit use, reset countdowns, and whether the week is on pace (`session`, `week` in percent; `sessionResetsAt`, `weekResetsAt` in Unix seconds). `style`: `pace` (bars), `orbit` (rings) or `tanks` (liquid) |
 | `picture`     | Your own pictures, uploaded by a client and cropped to the screen: one, or a slideshow (`seconds`, `order`, `transition`). Animated GIFs play. See [`docs/pictures.md`](docs/pictures.md)                                             |
+| `giphy`       | Animated GIFs from Giphy: trending, a search, random (optionally by tag) or today's trending searches, changing every so often (`feed`, `query`, `rating`, `changeSeconds`, `fit`, `transition`). Needs a Giphy API key                |
 | `blank`       | Nothing                                                                                                                                                                                                                               |
 
 The full request and response formats are the **orbit-api v1** spec, shared
 with info-orbs' OrbIt widget: see
 [`docs/orbit-api.md`](https://github.com/billydavis/OrbIt-Command-Center/blob/master/docs/orbit-api.md)
-in OrbIt Command Center. `makapix`, `claudeUsage` and `picture` are Orbit
+in OrbIt Command Center. `makapix`, `claudeUsage`, `picture` and `giphy` are Orbit
 Station's additions, and so are clock face files for `analogClock`; their
 details are in [`docs/pictures.md`](docs/pictures.md) and
 [`docs/clock-faces.md`](docs/clock-faces.md).
@@ -174,15 +175,19 @@ board-wide endpoints are under `/api/v1`: `system`, `settings` (timezone,
 units, weather location, and the API keys, reported masked), `log`,
 `storage`, `makapix` and `capabilities`.
 
-**Weather and prices** need free API keys from
-[Visual Crossing](https://www.visualcrossing.com/) and
-[twelvedata](https://twelvedata.com/), set once:
+**Weather, prices and GIFs** need free API keys from
+[Visual Crossing](https://www.visualcrossing.com/),
+[twelvedata](https://twelvedata.com/) and
+[Giphy](https://developers.giphy.com/) (create an app, choose API), set once:
 
 ```bash
 curl -X POST http://orbit-station-xx.local/api/v1/settings \
      -H "Content-Type: application/json" \
-     -d '{"weatherApiKey":"…","tickerApiKey":"…","weatherLocation":"London, UK"}'
+     -d '{"weatherApiKey":"…","tickerApiKey":"…","giphyApiKey":"…","weatherLocation":"London, UK"}'
 ```
+
+A new Giphy key is a beta key, limited to about 100 calls an hour: plenty,
+since one call lists 50 GIFs.
 
 **Makapix** needs no keys. The first time a screen is set to `makapix`, it
 shows a six-character code: register the board at
@@ -235,7 +240,8 @@ LCSC numbers, what each layout does, and the checks to make before ordering.
 - `src/orbit/` — the layout, saving and restoring it, the orbit-api routes,
   and the render task; `controls/` has one file pair per control
 - `src/net/` — WiFi, the setup hotspot, mDNS, updates over WiFi, factory reset
-- `src/data/Feeds` — weather and price fetching
+- `src/data/Feeds` — weather and price fetching (the same task serves Giphy)
+- `src/giphy/` — the Giphy client: lists, picking a size, downloads
 - `src/makapix/` — the Makapix player client and the image decoders
 - `src/core/` — settings, timekeeping (SNTP and timezones), health
 - `src/api/` — the board-wide endpoints
@@ -256,6 +262,7 @@ at the top of the serial log. Each major feature moves the minor number.
 
 | Version | What it added |
 |---------|---------------|
+| 0.6.0 | The giphy control: trending GIFs, a search, random or trending searches, a different GIF on each screen |
 | 0.5.1 | Fix: Makapix art stuck after a day or two. The font cache was in internal RAM and split the memory HTTPS needs; Makapix now logs why art is stuck |
 | 0.5.0 | The board's own web page: overview, API reference, what's stored, picture gallery and Clear cache |
 | 0.4.0 | The picture control: your own photos and GIFs, one or a slideshow, uploaded from OrbIt Command Center |
@@ -283,6 +290,7 @@ finished in; the firmware called itself 0.0.1 until then.
   and the weather icons
 - [Makapix Club](https://makapix.club) ([fabkury/makapix](https://github.com/fabkury/makapix)):
   the pixel art and its player API
+- [GIPHY](https://giphy.com): the GIFs, through its API
 - [LovyanGFX](https://github.com/lovyan03/LovyanGFX) (MIT / BSD-2-Clause),
   [OpenFontRender](https://github.com/takkaO/OpenFontRender) with FreeType,
   [libwebp](https://github.com/webmproject/libwebp) (BSD),

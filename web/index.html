@@ -354,7 +354,7 @@ const EP = {
       `<p>The keys are reported masked.</p>`],
     ["POST", B + "/settings", "Change settings",
       `<p>Any of <code>timezone</code> (an IANA name or a POSIX rule), <code>units</code> (<code>metric</code> or <code>imperial</code>), <code>weatherLocation</code>,
-       <code>weatherApiKey</code> (Visual Crossing), <code>tickerApiKey</code> (twelvedata). <code>""</code> clears one. Only what changed is written.</p>`,
+       <code>weatherApiKey</code> (Visual Crossing), <code>tickerApiKey</code> (twelvedata), <code>giphyApiKey</code> (Giphy). <code>""</code> clears one. Only what changed is written.</p>`,
       {timezone: "America/Chicago", units: "imperial", weatherLocation: "London, UK"}],
     ["GET", B + "/log", "Recent events", `<p>The last few dozen, oldest first: restarts and why, failed fetches, warnings.</p>`],
     ["GET", B + "/storage", "What's stored, by name and size",
@@ -392,6 +392,10 @@ const CTL = {
     ["style", "pace", "orbit, tanks"], ["animate", "true", "move while usage changes"]]],
   picture: ["Your own pictures, one or a slideshow", [["pictures", "[]", "hashes, in order, up to 24 (upload them first)"], ["seconds", "30", "each, 5-86400"],
     ["order", "list", "or shuffle"], ["transition", "random", "none, or a transition below"]], "GET adds picturesMissing: listed but not on the board."],
+  giphy: ["Animated GIFs from Giphy (needs giphyApiKey)", [["feed", "trending", "search, random, or trendingSearches (Giphy's hot search terms, a few GIFs each)"],
+    ["query", "", "search: what to search for (required); random: an optional tag"],
+    ["rating", "g", "pg, pg-13 or r"], ["changeSeconds", "60", "10-86400; random at least 40 (an API call per GIF)"], ["fit", "fill", "or fit (the whole GIF, black around it)"],
+    ["transition", "random", "none, or a transition below"]], "Screens on the same feed each show a different GIF. One giphy screen is the usual: a beta key allows about 100 calls an hour. GET adds gif: the id and title showing, and the term for trendingSearches."],
 };
 
 function curl(m, path, body) {
@@ -473,7 +477,7 @@ async function loadApi() {
 const NVS_KEYS = {
   orbit: {_: "The screen layout", layout: ["What each screen shows and its settings (JSON)"]},
   station: {_: "Board settings", tz: ["Timezone"], metric: ["Metric units"], weatherLoc: ["Default weather location"],
-    weatherKey: ["Visual Crossing API key", true], tickerKey: ["twelvedata API key", true]},
+    weatherKey: ["Visual Crossing API key", true], tickerKey: ["twelvedata API key", true], giphyKey: ["Giphy API key", true]},
   makapix: {_: "Makapix Club pairing", key: ["Player key", true], token: ["API token", true]},
   recovery: {_: "WiFi recovery", quick: ["Quick restarts in a row"]},
 };

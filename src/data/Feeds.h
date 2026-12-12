@@ -8,6 +8,9 @@
 // use is fetched: weather every 10 minutes (one request per location, shared
 // by every screen showing it), a ticker symbol at its own interval (never
 // more often than every 5 minutes). Readings are kept in memory only.
+//
+// The same task also serves the giphy control (giphy/Giphy.h) whenever
+// weather and prices have nothing due.
 
 #include <Arduino.h>
 

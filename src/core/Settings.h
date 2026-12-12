@@ -15,6 +15,7 @@ namespace settings {
         String weatherApiKey; // Visual Crossing
         String weatherLocation; // default for weather screens without their own
         String tickerApiKey;  // twelvedata
+        String giphyApiKey;   // Giphy
     };
 
     void begin();

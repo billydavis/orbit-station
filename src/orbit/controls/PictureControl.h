@@ -26,7 +26,7 @@ namespace orbit {
     // animated WebP shows its first frame (decoding WebP is far too slow to
     // play at 240x240).
     //
-    // A task of its own (the loader, on core 1) decodes the next picture
+    // The loader (orbit/Loader.h, a task on core 1) decodes the next picture
     // ahead, and an animation's next frame, so the render task only copies
     // finished pictures and never waits. A GIF stays compressed in PSRAM and
     // is decoded a frame at a time (20-30 ms a frame); if the loader falls
