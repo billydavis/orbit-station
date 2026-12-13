@@ -28,6 +28,11 @@ namespace giphy {
         constexpr uint32_t RETRY_MS = 60000;
         constexpr uint32_t RATE_LIMITED_MS = 10 * 60000; // beta keys: about 100 calls an hour
         constexpr uint32_t LOG_AGAIN_MS = 15 * 60000;
+        // Downloads of one GIF that can come up short before it's skipped:
+        // a network blip is worth a retry, but a GIF that never arrives
+        // whole would otherwise hold the screen on the last one for good
+        // (random has nothing else queued behind it).
+        constexpr uint8_t MAX_TRIES = 3;
         const char *const NO_KEY = "Set a Giphy API key";
 
         // Fixed-size, so a page of 50 is one ~14 KB block, which goes to
@@ -68,6 +73,7 @@ namespace giphy {
             size_t next = 0;
             int offset = 0, total = 0;
             uint32_t listedAt = 0, failedAt = 0, retryMs = RETRY_MS;
+            uint8_t tries = 0; // downloads of items[next] that came up short
             std::vector<Term> terms; // trendingSearches, in PSRAM (see Item)
             size_t nextTerm = 0;
             uint32_t termsAt = 0;
@@ -132,17 +138,21 @@ namespace giphy {
                    heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM) >= need;
         }
 
-        // Reads the rest of a reply into PSRAM. Returns its length, or -1 if
-        // it's bigger than max or the connection stalls; *out is freed by
-        // the caller.
+        // What readBody returns when it has no body.
+        constexpr int CUT_SHORT = -1; // the connection stalled or closed early
+        constexpr int TOO_BIG = -2;   // more than max
+        constexpr int NO_ROOM = -3;   // not enough PSRAM for it
+
+        // Reads the rest of a reply into PSRAM. Returns its length, or one of
+        // the codes above; *out is freed by the caller.
         int readBody(HTTPClient &http, uint8_t **out, size_t max) {
             *out = nullptr;
             const int declared = http.getSize(); // -1 when the server doesn't say
-            if (declared > (int) max) return -1;
+            if (declared > (int) max) return TOO_BIG;
             const size_t cap = declared > 0 ? declared : max;
-            if (!roomFor(cap)) return -1;
+            if (!roomFor(cap)) return NO_ROOM;
             uint8_t *buf = (uint8_t *) heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
-            if (!buf) return -1;
+            if (!buf) return NO_ROOM;
             WiFiClient *stream = http.getStreamPtr();
             size_t got = 0;
             uint32_t lastData = millis();
@@ -157,9 +167,13 @@ namespace giphy {
                     delay(5);
                 }
             }
+            if (declared <= 0 && got == cap && (stream->available() || stream->connected())) {
+                free(buf); // filled max with more still coming
+                return TOO_BIG;
+            }
             if ((declared > 0 && got != (size_t) declared) || got == 0) {
                 free(buf);
-                return -1;
+                return CUT_SHORT;
             }
             *out = buf;
             return got;
@@ -357,9 +371,18 @@ namespace giphy {
                 length = readBody(http, &data, MAX_BYTES + 64 * 1024);
                 http.end();
             }
+            if (length == TOO_BIG) {
+                error = "bigger than Giphy said"; // never going to fit: skip it
+                return nullptr;
+            }
+            if (length == NO_ROOM) {
+                shortage = Shortage::Memory;
+                error = "not enough memory";
+                return nullptr;
+            }
             if (length <= 0) {
                 shortage = Shortage::Network;
-                error = "download cut short or too big";
+                error = "download cut short";
                 return nullptr;
             }
             if (length < 6 || memcmp(data, "GIF8", 4) != 0) {
@@ -488,16 +511,18 @@ namespace giphy {
             // (perhaps smaller) GIF in a while.
             fs.failedAt = millis();
             fs.retryMs = RETRY_MS;
+            fs.tries = 0;
             logTrouble(fs, "not enough PSRAM for the next GIF");
             return true;
         }
-        if (!clip && shortage == Shortage::Network) {
-            fs.next--; // not this GIF's fault: keep it for later
+        if (!clip && shortage == Shortage::Network && ++fs.tries < MAX_TRIES) {
+            fs.next--; // probably not this GIF's fault: keep it for later
             fs.failedAt = millis();
             fs.retryMs = RETRY_MS;
             logTrouble(fs, error);
             return true;
         }
+        fs.tries = 0;
         if (!clip) {
             health::event("Giphy: skipped %s: %s", item.id, error.c_str());
             return true;
