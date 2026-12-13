@@ -17,6 +17,7 @@ namespace makapix {
         uint32_t totalMs = 0;
         uint32_t postId = 0;
         String owner; // artist's handle, if known
+        String url;   // where Makapix serves the file (public, no token)
 
         ~Artwork();
         // The frame to show this far into the animation (it loops).

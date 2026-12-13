@@ -387,7 +387,7 @@ const CTL = {
   screensaver: ["A decorative animation", [["effect", "asteroids", "an effect below, or cycle"], ["color", "", "tints it"], ["cycleSeconds", "300", "for cycle, 30-86400"]]],
   makapix: ["Pixel art from Makapix Club", [["channel", "all", "promoted, user, by_user, hashtag, reactions"], ["user", "", "handle, for by_user and reactions"],
     ["hashtag", "", "without the #"], ["sort", "random", "server_order, created_at"], ["changeSeconds", "120", "10-86400"],
-    ["fit", "crisp", "or fill"], ["transition", "random", "none, or a transition below"]], "The first makapix screen shows a code to register the board at makapix.club."],
+    ["fit", "crisp", "or fill"], ["transition", "random", "none, or a transition below"], ["credit", "false", "or true: \"art by artist · makapix.club\" along the bottom, on a small tab over the art"]], "The first makapix screen shows a code to register the board at makapix.club. GET adds art: the postId, owner, url, width and height showing."],
   claudeUsage: ["Claude session and weekly limit use", [["session, week", "", "percent used", true], ["sessionResetsAt, weekResetsAt", "", "Unix seconds", true],
     ["style", "pace", "orbit, tanks"], ["animate", "true", "move while usage changes"]]],
   picture: ["Your own pictures, one or a slideshow", [["pictures", "[]", "hashes, in order, up to 24 (upload them first)"], ["seconds", "30", "each, 5-86400"],
@@ -395,7 +395,7 @@ const CTL = {
   giphy: ["Animated GIFs from Giphy (needs giphyApiKey)", [["feed", "trending", "search, random, or trendingSearches (Giphy's hot search terms, a few GIFs each)"],
     ["query", "", "search: what to search for (required); random: an optional tag"],
     ["rating", "g", "pg, pg-13 or r"], ["changeSeconds", "60", "10-86400; random at least 40 (an API call per GIF)"], ["fit", "fill", "or fit (the whole GIF, black around it)"],
-    ["transition", "random", "none, or a transition below"]], "Screens on the same feed each show a different GIF. One giphy screen is the usual: a beta key allows about 100 calls an hour. GET adds gif: the id and title showing, and the term for trendingSearches."],
+    ["transition", "random", "none, or a transition below"]], "Screens on the same feed each show a different GIF. Giphy's \"Powered By GIPHY\" mark shows along the bottom, as its API terms require. One giphy screen is the usual: a beta key allows 100 calls an hour. GET adds gif: the id and title showing, and the term for trendingSearches."],
 };
 
 function curl(m, path, body) {

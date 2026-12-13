@@ -71,6 +71,7 @@ namespace orbit {
             return status;
         }
         if ((status = optionalChoice(in, out, "transition", transition::CHOICES, error))) return status;
+        if ((status = optionalBool(in, out, "credit", false, error))) return status;
         const String channel = out["channel"].as<String>();
         if (channel == "by_user" || channel == "reactions") {
             if (!in["user"].is<const char *>() || strlen(in["user"]) == 0) {
@@ -97,7 +98,66 @@ namespace orbit {
         return 0;
     }
 
+    namespace {
+        // "art by <artist> · makapix.club" (or "art from makapix.club" with no
+        // handle), straight, for a CurvedTab: drawn once in white so the
+        // words share a baseline, then coloured by where each part falls.
+        bool buildCredit(ui::CurvedTab &tab, const String &owner) {
+            constexpr int PX = 10, H = 14, MAX_W = 170, DEPTH = 16;
+            constexpr uint16_t GREY = 0x9CD3, WHITE = 0xEF7D;
+            const uint16_t CYAN = lgfx::color565(0x22, 0xd3, 0xee); // Makapix's cyan
+            String handle = owner;
+            handle.trim();
+            String line;
+            int cuts[3] = {0, 0, 0}; // where the artist, the dot and the site start
+            for (;;) {
+                if (handle.isEmpty()) {
+                    line = "art from makapix.club";
+                    cuts[0] = cuts[1] = cuts[2] = text::widthPx("art from", PX) + 2;
+                } else {
+                    line = "art by " + handle + "  \u00b7  makapix.club";
+                    cuts[0] = text::widthPx("art by", PX) + 2;
+                    cuts[1] = text::widthPx("art by " + handle, PX) + 2;
+                    cuts[2] = text::widthPx("art by " + handle + "  \u00b7", PX) + 2;
+                }
+                if (text::widthPx(line, PX) <= MAX_W || handle.length() <= 2) break;
+                // A long handle: shorten it.
+                if (handle.endsWith("...")) handle.remove(handle.length() - 3);
+                handle.remove(handle.length() - 1);
+                handle.trim();
+                handle += "...";
+            }
+            const int w = text::widthPx(line, PX) + 3;
+            LGFX_Sprite strip;
+            strip.setPsram(true);
+            strip.setColorDepth(16);
+            if (!strip.createSprite(w, H)) return false;
+            strip.fillScreen(TFT_BLACK);
+            text::drawPx(strip, line, 1, H / 2, PX, Align::MiddleLeft, TFT_WHITE, TFT_BLACK);
+            uint16_t *px = (uint16_t *) strip.getBuffer();
+            for (int y = 0; y < H; y++) {
+                for (int x = 0; x < w; x++) {
+                    const float ink = ((__builtin_bswap16(px[y * w + x]) >> 5) & 63) / 63.0f;
+                    const uint16_t c = x < cuts[0] ? GREY : x < cuts[1] ? WHITE : x < cuts[2] ? GREY : CYAN;
+                    px[y * w + x] = __builtin_bswap16(lgfx::color565(((c >> 11) << 3) * ink, (((c >> 5) & 63) << 2) * ink, ((c & 31) << 3) * ink));
+                }
+            }
+            return tab.build(px, w, H, true, DEPTH);
+        }
+    }
+
     uint32_t MakapixControl::refreshMs(int screen, JsonObjectConst) const { return frameMs[screen]; }
+
+    void MakapixControl::report(int screen, JsonObject params) {
+        const makapix::ArtworkPtr art = showing[screen].lock();
+        if (!art || !art->postId) return;
+        JsonObject out = params["art"].to<JsonObject>();
+        out["postId"] = art->postId;
+        if (art->owner.length()) out["owner"] = art->owner;
+        if (art->url.length()) out["url"] = art->url;
+        out["width"] = art->width;
+        out["height"] = art->height;
+    }
 
     void MakapixControl::draw(LGFX_Sprite &spr, JsonObjectConst p, const DrawContext &ctx) {
         makapix::Feed feed;
@@ -108,11 +168,24 @@ namespace orbit {
         feed.changeMs = p["changeSeconds"].as<uint32_t>() * 1000UL;
         const makapix::Showing s = makapix::show(ctx.screen, feed);
         postIds[ctx.screen] = s.art ? s.art->postId : 0;
+        showing[ctx.screen] = s.art;
 
         spr.fillScreen(TFT_BLACK);
         if (s.art) {
             const uint16_t *frame = s.art->frameAt(ctx.nowMs - s.since);
             if (frame) blit(spr, *s.art, frame, strcmp(p["fit"] | "crisp", "fill") == 0);
+            if (p["credit"] | false) {
+                // Made once per artwork (its artist differs), on this task: text
+                // can only be drawn from here.
+                if (creditPost[ctx.screen] != s.art->postId) {
+                    creditPost[ctx.screen] = s.art->postId;
+                    buildCredit(credits[ctx.screen], s.art->owner);
+                }
+                credits[ctx.screen].draw(spr);
+            } else if (credits[ctx.screen].ready()) {
+                credits[ctx.screen].clear();
+                creditPost[ctx.screen] = 0;
+            }
             // Redraw as often as the art's quickest frame; a still checks for
             // the next artwork twice a second.
             const uint32_t d = s.art->minDelayMs();

@@ -1,6 +1,8 @@
 #include "GiphyControl.h"
 #include "orbit/Loader.h"
 #include "orbit/Transition.h"
+#include "giphy/GiphyMark.h"
+#include "ui/CurvedTab.h"
 #include "ui/Text.h"
 
 namespace orbit {
@@ -89,6 +91,22 @@ namespace orbit {
                 h = (h ^ '|') * 16777619u;
             }
             return h;
+        }
+
+        // Giphy asks apps to show its "Powered By GIPHY" mark: its own artwork
+        // (giphy/GiphyMark.h), bent round the foot of the circle on a black
+        // tab just big enough for it, so the GIF fills the rest. Worked out
+        // once, then put over each frame; it never changes, so it costs
+        // nothing on the wire.
+        ui::CurvedTab credit;
+        bool creditTried = false;
+
+        void drawCredit(LGFX_Sprite &spr) {
+            if (!creditTried) {
+                creditTried = true;
+                credit.build(giphy::MARK, giphy::MARK_W, giphy::MARK_H, false, giphy::MARK_H);
+            }
+            credit.draw(spr);
         }
 
         uint32_t idOf(const String &gifId) {
@@ -207,6 +225,7 @@ namespace orbit {
         if (s.hasPicture && s.shown) {
             if (ctx.pictureClean && s.drawnSeq[ctx.picture] == s.seq) return; // already there
             memcpy(spr.getBuffer(), s.shown->getBuffer(), PICTURE_BYTES);
+            drawCredit(spr);
             s.drawnSeq[ctx.picture] = s.seq;
             return;
         }

@@ -1,6 +1,8 @@
 #pragma once
 
+#include "makapix/Artwork.h"
 #include "orbit/Control.h"
+#include "ui/CurvedTab.h"
 
 namespace orbit {
 
@@ -21,6 +23,13 @@ namespace orbit {
     //                  pixels may be slightly uneven
     //   transition     how one artwork changes to the next: random (default),
     //                  none, or one of transition::CHOICES
+    //   credit         false (default) or true: "art by <artist> ·
+    //                  makapix.club" round the foot of the circle, on a small
+    //                  black tab over the art. Makapix doesn't ask for it, and
+    //                  it covers part of the art, so it's off unless chosen.
+    //
+    // GET adds art: {postId, owner, url, width, height} for the artwork
+    // showing (state, never saved), so a client can show it too.
     //
     // The first makapix screen pairs the board with makapix.club: it shows a
     // code to register there (see makapix/Makapix.h).
@@ -31,10 +40,14 @@ namespace orbit {
         void draw(LGFX_Sprite &spr, JsonObjectConst params, const DrawContext &ctx) override;
         uint32_t refreshMs(int screen, JsonObjectConst params) const override;
         uint32_t contentId(int screen) const override { return postIds[screen]; }
+        void report(int screen, JsonObject params) override;
 
     private:
         uint32_t frameMs[5] = {500, 500, 500, 500, 500}; // per screen, from the art showing
         uint32_t postIds[5] = {};                        // the artwork showing, 0 for none
+        std::weak_ptr<const makapix::Artwork> showing[5]; // for report(), without keeping it alive
+        ui::CurvedTab credits[5];                         // the credit for the artwork showing
+        uint32_t creditPost[5] = {};                      // which artwork credits[] is for
     };
 
 }

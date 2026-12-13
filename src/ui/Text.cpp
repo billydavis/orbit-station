@@ -79,6 +79,11 @@ namespace text {
         render.drawString(str.c_str(), x, y - box.yMin, fg, bg);
     }
 
+    int widthPx(const String &str, unsigned px) {
+        FT_BBox box = render.calculateBoundingBox(0, 0, px, Align::TopLeft, Layout::Horizontal, str.c_str());
+        return box.xMax - box.xMin;
+    }
+
     int width(const String &str, unsigned size) {
         FT_BBox box = render.calculateBoundingBox(0, 0, scaled(size), Align::TopLeft, Layout::Horizontal, str.c_str());
         return box.xMax - box.xMin;

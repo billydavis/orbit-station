@@ -1009,6 +1009,15 @@ often, as `makapix` does with pixel art.
    Versions (0.6.0). No `docs/giphy.md`: the params fit in the README and
    the board's page, and there's no upload API to describe.
 
+**Attribution:** Giphy's API docs require its "Powered By GIPHY" marks,
+conspicuously, wherever the API is used. A GIF screen bends Giphy's own
+mark (dark-background, with logo) round the foot of the circle, on a
+curved black tab just big enough for it (16 px deep, out to the glass's
+edge, rounded inner corners), so the GIF fills the rest. Its ~2,300 pixels
+are worked out once (14 KB of PSRAM) and put over each frame.
+Open: the docs also say not to cache API responses or media URLs; the
+board keeps a list of 50 for up to an hour.
+
 **Command Center:** done (0.3.0): a `GiphyForm` with all four feeds, a
 warning when several screens are on giphy, and the docs. The key isn't in
 it: Command Center has no board settings page yet.

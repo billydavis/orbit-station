@@ -339,6 +339,7 @@ namespace makapix {
             if (art) {
                 art->postId = p.id;
                 art->owner = p.owner;
+                art->url = p.url;
             }
             return art;
         }

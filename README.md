@@ -153,10 +153,10 @@ curl -X POST http://orbit-station-xx.local/orbit/api/v1/screens/2 \
 | `ticker`      | A stock, crypto or forex price card (twelvedata)                                                                                                                                                                                      |
 | `custom`      | Your own drawing: text, lines, shapes and arcs                                                                                                                                                                                        |
 | `screensaver` | Asteroids, matrix rain, warp, an orrery or radar, or all in turn                                                                                                                                                                      |
-| `makapix`     | Animated pixel art from Makapix Club, crisp or filling the screen, with a transition between pieces (`transition`: `random`, `none`, or an effect listed in `/orbit/api/v1/capabilities`)                                             |
+| `makapix`     | Animated pixel art from Makapix Club, crisp or filling the screen, with a transition between pieces (`transition`: `random`, `none`, or an effect listed in `/orbit/api/v1/capabilities`). `credit: true` adds "art by *artist* · makapix.club" along the bottom (off by default). GET reports the artwork showing (`art`) |
 | `claudeUsage` | Claude session and weekly limit use, reset countdowns, and whether the week is on pace (`session`, `week` in percent; `sessionResetsAt`, `weekResetsAt` in Unix seconds). `style`: `pace` (bars), `orbit` (rings) or `tanks` (liquid) |
 | `picture`     | Your own pictures, uploaded by a client and cropped to the screen: one, or a slideshow (`seconds`, `order`, `transition`). Animated GIFs play. See [`docs/pictures.md`](docs/pictures.md)                                             |
-| `giphy`       | Animated GIFs from Giphy: trending, a search, random (optionally by tag) or today's trending searches, changing every so often (`feed`, `query`, `rating`, `changeSeconds`, `fit`, `transition`). Needs a Giphy API key                |
+| `giphy`       | Animated GIFs from Giphy: trending, a search, random (optionally by tag) or today's trending searches, changing every so often (`feed`, `query`, `rating`, `changeSeconds`, `fit`, `transition`). Needs a Giphy API key; shows Giphy's "Powered By GIPHY" mark at the bottom |
 | `blank`       | Nothing                                                                                                                                                                                                                               |
 
 The full request and response formats are the **orbit-api v1** spec, shared
@@ -186,8 +186,28 @@ curl -X POST http://orbit-station-xx.local/api/v1/settings \
      -d '{"weatherApiKey":"…","tickerApiKey":"…","giphyApiKey":"…","weatherLocation":"London, UK"}'
 ```
 
-A new Giphy key is a beta key, limited to about 100 calls an hour: plenty,
-since one call lists 50 GIFs.
+**Giphy's rules.** Using Giphy's API means agreeing to its
+[API terms](https://developers.giphy.com/docs/api/). What that means here:
+
+- **Attribution.** Giphy requires its "Powered By GIPHY" mark wherever its
+  GIFs show. A giphy screen always shows Giphy's own mark, curved along the
+  bottom on a black tab; the GIF fills the rest. Keep it there.
+- **Calls.** A new key is a beta key, allowed 100 API calls an hour.
+  Downloading the GIFs themselves doesn't count. For one screen changing
+  every minute, trending and search use about 2 calls an hour (one call
+  lists 50 GIFs), trending searches about 16, and random about 55 (one per
+  GIF). Random changes at most every 40 s, so one random screen stays
+  inside the limit. Plan on **one giphy screen**: several share the key's
+  calls and the board's memory, and the key can run out (the board then
+  waits 10 minutes and tries again). More calls need a production key,
+  which Giphy grants on application.
+- **Content.** Searches go to Giphy exactly as typed, and `rating` is
+  Giphy's own content rating (`g` by default). It rates what's in a GIF,
+  not its subject: news GIFs can still trend.
+- **Caching.** Giphy's docs ask apps not to cache API responses. To stay
+  inside the call limit, the board keeps the list of GIFs it's working
+  through (up to 50) for up to an hour; the GIFs themselves are only held
+  in memory while they play.
 
 **Makapix** needs no keys. The first time a screen is set to `makapix`, it
 shows a six-character code: register the board at
@@ -241,7 +261,8 @@ LCSC numbers, what each layout does, and the checks to make before ordering.
   and the render task; `controls/` has one file pair per control
 - `src/net/` — WiFi, the setup hotspot, mDNS, updates over WiFi, factory reset
 - `src/data/Feeds` — weather and price fetching (the same task serves Giphy)
-- `src/giphy/` — the Giphy client: lists, picking a size, downloads
+- `src/giphy/` — the Giphy client: lists, picking a size, downloads, and
+  `GiphyMark.h`, Giphy's attribution mark (made by `scripts/giphy_mark.py`)
 - `src/makapix/` — the Makapix player client and the image decoders
 - `src/core/` — settings, timekeeping (SNTP and timezones), health
 - `src/api/` — the board-wide endpoints
@@ -262,6 +283,7 @@ at the top of the serial log. Each major feature moves the minor number.
 
 | Version | What it added |
 |---------|---------------|
+| 0.6.1 | Giphy's own "Powered By GIPHY" mark on giphy screens, curved along the bottom, as its API terms require; makapix screens report the artwork showing, so OrbIt Command Center can show it, and can credit the artist along the bottom (`credit`, off by default) |
 | 0.6.0 | The giphy control: trending GIFs, a search, random or trending searches, a different GIF on each screen |
 | 0.5.1 | Fix: Makapix art stuck after a day or two. The font cache was in internal RAM and split the memory HTTPS needs; Makapix now logs why art is stuck |
 | 0.5.0 | The board's own web page: overview, API reference, what's stored, picture gallery and Clear cache |
@@ -290,7 +312,7 @@ finished in; the firmware called itself 0.0.1 until then.
   and the weather icons
 - [Makapix Club](https://makapix.club) ([fabkury/makapix](https://github.com/fabkury/makapix)):
   the pixel art and its player API
-- [GIPHY](https://giphy.com): the GIFs, through its API
+- [GIPHY](https://giphy.com): the GIFs, through its API. The "Powered By GIPHY" mark round a giphy screen (`src/giphy/GiphyMark.h`, made by `scripts/giphy_mark.py`) is Giphy's artwork from its attribution marks pack, not covered by this project's license
 - [LovyanGFX](https://github.com/lovyan03/LovyanGFX) (MIT / BSD-2-Clause),
   [OpenFontRender](https://github.com/takkaO/OpenFontRender) with FreeType,
   [libwebp](https://github.com/webmproject/libwebp) (BSD),

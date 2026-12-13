@@ -28,6 +28,8 @@ namespace text {
 
     // Width in pixels the text would take at this size.
     int width(const String &str, unsigned size);
+    // The same with the font's own pixel size, as drawPx takes.
+    int widthPx(const String &str, unsigned px);
 
     // The largest text that fits in w x h pixels, like info-orbs'
     // drawFittedString.

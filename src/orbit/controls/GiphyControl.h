@@ -8,7 +8,9 @@ namespace orbit {
 
     // Animated GIFs from Giphy (giphy/Giphy.h), changing every so often.
     // Needs the board's giphyApiKey setting. Screens on the same feed each
-    // show a different GIF.
+    // show a different GIF. Giphy's API terms require its "Powered By
+    // GIPHY" mark wherever its GIFs show: every frame gets Giphy's own mark
+    // (giphy/GiphyMark.h), curved along the bottom on a black tab.
     //
     // params (all settings):
     //   feed           trending (default); search; random; or trendingSearches
