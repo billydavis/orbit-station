@@ -18,7 +18,7 @@ namespace orbit {
         constexpr uint32_t SPINNER_MS = 50;
         const char *const FEEDS[] = {"trending", "search", "random", "trendingSearches", nullptr};
         const char *const RATINGS[] = {"g", "pg", "pg-13", "r", nullptr};
-        const char *const FITS[] = {"fill", "fit", nullptr};
+        const char *const FITS[] = {"fill", "fit", "ambient", nullptr};
 
         LGFX_Sprite *newSprite() {
             auto *s = new LGFX_Sprite();
@@ -32,27 +32,141 @@ namespace orbit {
             return s->getBuffer() || s->createSprite(SIZE, SIZE);
         }
 
+        // Where a w x h picture sits on the screen, scaled.
+        //   cover: the short side spans the screen, centred; the long edges are trimmed
+        //   else:  the long side spans the screen, centred, bands around it
+        struct Place {
+            int dw, dh, ox, oy;
+        };
+
+        Place place(int w, int h, bool cover) {
+            Place p;
+            if (cover == (w >= h)) {
+                p.dh = SIZE;
+                p.dw = (w * SIZE + h / 2) / h;
+            } else {
+                p.dw = SIZE;
+                p.dh = (h * SIZE + w / 2) / w;
+            }
+            p.ox = (SIZE - p.dw) / 2;
+            p.oy = (SIZE - p.dh) / 2;
+            return p;
+        }
+
+        // ---- Ambient fit ----
+        // The bands round the GIF show a dim blur of its colours: a CELLS x
+        // CELLS grid, each cell the average of 4x4 pixels of what fill would
+        // show there, blended smoothly across the screen. Only the bands are
+        // drawn, a few ms a frame. The grid follows the GIF a little each
+        // frame, but the drawn one only catches up once a cell has drifted
+        // MOVE: between those the bands stay exactly the same, so they cost
+        // nothing on the wire.
+        constexpr int CELLS = 10;
+        constexpr int GRID = CELLS * CELLS * 3; // values in a grid: on-screen 0-255 levels, x16
+        constexpr int GLOW = 90;                // brightness, /256 (35%)
+        constexpr int SATURATION = 307;         // /256 (120%)
+        constexpr int FOLLOW = 4;               // the grid moves 1/FOLLOW of the way each frame
+        constexpr int MOVE = 6 * 16;            // 6 levels
+
+        void sampleGlow(const giphy::Clip &c, int16_t *g) {
+            const Place p = place(c.width, c.height, true);
+            constexpr int N = CELLS * 4; // samples across the screen
+            for (int gy = 0; gy < CELLS; gy++) {
+                for (int gx = 0; gx < CELLS; gx++) {
+                    int r = 0, gr = 0, b = 0;
+                    for (int j = 0; j < 4; j++) {
+                        const int ys = ((gy * 4 + j) * 2 + 1) * SIZE / (2 * N);
+                        const int sy = constrain((ys - p.oy) * c.height / p.dh, 0, c.height - 1);
+                        const uint16_t *row = c.canvas + sy * c.width;
+                        for (int i = 0; i < 4; i++) {
+                            const int xs = ((gx * 4 + i) * 2 + 1) * SIZE / (2 * N);
+                            const uint16_t v = __builtin_bswap16(row[constrain((xs - p.ox) * c.width / p.dw, 0, c.width - 1)]);
+                            r += v >> 11;
+                            gr += (v >> 5) & 63;
+                            b += v & 31;
+                        }
+                    }
+                    // The 16 samples' average, as 0-255.
+                    int rgb[3] = {r * 255 / (31 * 16), gr * 255 / (63 * 16), b * 255 / (31 * 16)};
+                    const int l = (77 * rgb[0] + 150 * rgb[1] + 29 * rgb[2]) >> 8;
+                    int16_t *cell = g + (gy * CELLS + gx) * 3;
+                    for (int k = 0; k < 3; k++) {
+                        const int v = constrain(l + (rgb[k] - l) * SATURATION / 256, 0, 255);
+                        cell[k] = (v * GLOW) >> 4; // x16 / 256
+                    }
+                }
+            }
+        }
+
+        // On each frame: moves the screen's grids on. A new GIF (or a new
+        // fit) starts from the frame it's on.
+        void followGlow(GiphyControl::Screen &s, const giphy::Clip &c) {
+            int16_t fresh[GRID];
+            sampleGlow(c, fresh);
+            int16_t *live = s.glow, *shown = s.glow + GRID;
+            if (s.swapNow) {
+                memcpy(live, fresh, sizeof fresh);
+                memcpy(shown, fresh, sizeof fresh);
+                return;
+            }
+            int drift = 0;
+            for (int i = 0; i < GRID; i++) {
+                live[i] += (fresh[i] - live[i]) / FOLLOW;
+                drift = max(drift, abs(live[i] - shown[i]));
+            }
+            if (drift > MOVE) memcpy(shown, live, sizeof fresh);
+        }
+
+        // The grid onto the screen outside x0-x1 by y0-y1. Each pixel lies
+        // between two cell centres on each axis; the weights are eased
+        // (smoothstep), so the cells don't show as creases.
+        void drawGlow(const int16_t *g, uint16_t *dst, int x0, int x1, int y0, int y1) {
+            uint8_t cell[SIZE];
+            uint16_t t[SIZE];
+            for (int x = 0; x < SIZE; x++) {
+                const int f = constrain((2 * x + 1) * CELLS * 256 / (2 * SIZE) - 128, 0, (CELLS - 1) * 256);
+                const int i = min(f >> 8, CELLS - 2), u = f - i * 256;
+                cell[x] = i;
+                t[x] = (u * u * (768 - 2 * u)) >> 16;
+            }
+            int16_t row[GRID / CELLS];
+            for (int y = 0; y < SIZE; y++) {
+                const bool inside = y >= y0 && y < y1;
+                if (inside && x0 <= 0 && x1 >= SIZE) continue;
+                const int16_t *a = g + cell[y] * CELLS * 3, *b = a + CELLS * 3;
+                for (int k = 0; k < CELLS * 3; k++) row[k] = a[k] + (((b[k] - a[k]) * t[y]) >> 8);
+                uint16_t *out = dst + y * SIZE;
+                auto px = [&](int x) {
+                    const int16_t *p = row + cell[x] * 3;
+                    int v[3];
+                    for (int k = 0; k < 3; k++) v[k] = constrain((p[k] + (((p[k + 3] - p[k]) * t[x]) >> 8)) >> 4, 0, 255);
+                    out[x] = __builtin_bswap16(((v[0] & 0xF8) << 8) | ((v[1] & 0xFC) << 3) | (v[2] >> 3));
+                };
+                if (inside) {
+                    for (int x = 0; x < x0; x++) px(x);
+                    for (int x = x1; x < SIZE; x++) px(x);
+                } else {
+                    for (int x = 0; x < SIZE; x++) px(x);
+                }
+            }
+        }
+
         // The GIF's canvas onto a 240x240 picture, nearest pixel (both hold
         // byte-swapped RGB565, so it's a plain copy).
         //   fill: the short side spans the screen, centred; the long edges are trimmed
-        //   fit:  the long side spans the screen, centred, black around it
-        void scale(const giphy::Clip &c, uint16_t *dst, bool fill) {
+        //   else: the long side spans the screen, centred, on glow (or black)
+        void scale(const giphy::Clip &c, uint16_t *dst, bool fill, const int16_t *glow) {
             const int w = c.width, h = c.height;
-            int dw, dh;
-            if (fill == (w >= h)) {
-                dh = SIZE;
-                dw = (w * SIZE + h / 2) / h;
-            } else {
-                dw = SIZE;
-                dh = (h * SIZE + w / 2) / w;
+            const Place p = place(w, h, fill);
+            const int x0 = max(p.ox, 0), x1 = min(p.ox + p.dw, SIZE), y0 = max(p.oy, 0), y1 = min(p.oy + p.dh, SIZE);
+            if (!fill) {
+                if (glow) drawGlow(glow, dst, x0, x1, y0, y1);
+                else memset(dst, 0, PICTURE_BYTES); // fit leaves bands
             }
-            const int ox = (SIZE - dw) / 2, oy = (SIZE - dh) / 2;
-            const int x0 = max(ox, 0), x1 = min(ox + dw, SIZE), y0 = max(oy, 0), y1 = min(oy + dh, SIZE);
-            if (!fill) memset(dst, 0, PICTURE_BYTES); // fit leaves bands
             uint16_t xs[SIZE];
-            for (int x = x0; x < x1; x++) xs[x] = (x - ox) * w / dw;
+            for (int x = x0; x < x1; x++) xs[x] = (x - p.ox) * w / p.dw;
             for (int y = y0; y < y1; y++) {
-                const uint16_t *src = c.canvas + ((y - oy) * h / dh) * w;
+                const uint16_t *src = c.canvas + ((y - p.oy) * h / p.dh) * w;
                 uint16_t *row = dst + y * SIZE;
                 for (int x = x0; x < x1; x++) row[x] = src[xs[x]];
             }
@@ -68,15 +182,23 @@ namespace orbit {
                 return;
             }
             if (s.advance) s.frameDelay = max(clip->player.next(clip->canvas), MIN_FRAME_MS);
-            scale(*clip, (uint16_t *) s.frame->getBuffer(), s.fill);
+            const int16_t *glow = nullptr;
+            if (s.fit == GiphyControl::FitAmbient) {
+                if (!s.glow) s.glow = (int16_t *) heap_caps_malloc(2 * GRID * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+                if (s.glow) { // else black, as fit
+                    followGlow(s, *clip);
+                    glow = s.glow + GRID;
+                }
+            }
+            scale(*clip, (uint16_t *) s.frame->getBuffer(), s.fit == GiphyControl::FitFill, glow);
             s.state = GiphyControl::Ready;
         }
 
-        void request(GiphyControl::Screen &s, const giphy::ClipPtr &clip, bool advance, bool swapNow, bool fill) {
+        void request(GiphyControl::Screen &s, const giphy::ClipPtr &clip, bool advance, bool swapNow, uint8_t fit) {
             s.target = clip;
             s.advance = advance;
             s.swapNow = swapNow;
-            s.fill = fill;
+            s.fit = fit;
             if (!advance) s.frameDelay = s.shownDelay;
             s.state = GiphyControl::Loading;
             if (!loader::post(frameJob, &s, 0)) s.state = GiphyControl::Idle; // full: asked again next draw
@@ -127,7 +249,7 @@ namespace orbit {
             return status;
         }
         if ((status = optionalChoice(in, out, "fit", FITS, error))) {
-            error = "unknown giphy fit '" + in["fit"].as<String>() + "' (fill or fit)";
+            error = "unknown giphy fit '" + in["fit"].as<String>() + "' (fill, fit or ambient)";
             return status;
         }
         if ((status = optionalChoice(in, out, "transition", transition::CHOICES, error))) return status;
@@ -181,7 +303,8 @@ namespace orbit {
         }
         s.feed.changeMs = (p["changeSeconds"] | 60) * 1000UL;
         const giphy::Showing showing = giphy::show(ctx.screen, s.feed);
-        const bool fill = strcmp(p["fit"] | "fill", "fit") != 0;
+        const char *fitName = p["fit"] | "fill";
+        const uint8_t fit = !strcmp(fitName, "fit") ? FitWhole : !strcmp(fitName, "ambient") ? FitAmbient : FitFill;
 
         // ---- A finished frame goes up when it's due ----
         if (s.state == Failed) s.state = Idle;
@@ -217,9 +340,9 @@ namespace orbit {
         // ---- Ask for the next one ----
         if (s.state == Idle) {
             const giphy::ClipPtr playing = s.hasPicture ? s.playing.lock() : nullptr;
-            if (showing.clip && showing.clip != playing) request(s, showing.clip, true, true, fill);
-            else if (playing && fill != s.fill) request(s, playing, false, true, fill);
-            else if (playing && !playing->player.single()) request(s, playing, true, false, fill);
+            if (showing.clip && showing.clip != playing) request(s, showing.clip, true, true, fit);
+            else if (playing && fit != s.fit) request(s, playing, false, true, fit);
+            else if (playing && !playing->player.single()) request(s, playing, true, false, fit);
         }
 
         if (s.hasPicture && s.shown) {

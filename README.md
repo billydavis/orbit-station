@@ -286,6 +286,7 @@ at the top of the serial log. Each major feature moves the minor number.
 | 0.6.1 | Giphy's own "Powered By GIPHY" mark on giphy screens, curved along the bottom, as its API terms require; makapix screens report the artwork showing, so OrbIt Command Center can show it, and can credit the artist along the bottom (`credit`, off by default) |
 | 0.6.2 | A GIF that won't download whole is skipped after a few tries, instead of holding a giphy screen on the last one |
 | 0.6.3 | Fixes an occasional crash in a DNS lookup (every lookup now runs on lwIP's own thread); a crash dump waiting in flash is logged at startup, summarized in `/api/v1/system`, and can be downloaded (`GET /api/v1/crashdump`) and erased (`DELETE`) over WiFi |
+| 0.6.4 | A giphy `fit` of `ambient`: the whole GIF, on a dim blur of its own colours instead of black. The blur follows the GIF, but is only redrawn when its colour has moved, so it costs little more on the wire than `fit` |
 | 0.6.0 | The giphy control: trending GIFs, a search, random or trending searches, a different GIF on each screen |
 | 0.5.1 | Fix: Makapix art stuck after a day or two. The font cache was in internal RAM and split the memory HTTPS needs; Makapix now logs why art is stuck |
 | 0.5.0 | The board's own web page: overview, API reference, what's stored, picture gallery and Clear cache |

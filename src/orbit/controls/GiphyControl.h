@@ -22,7 +22,8 @@ namespace orbit {
     //                  at least 40, as it makes an API call per GIF); the
     //                  next one comes up once it has downloaded
     //   fit            fill (default): the short side spans the screen and the
-    //                  middle shows; fit: the whole GIF, black around it
+    //                  middle shows; fit: the whole GIF, black around it;
+    //                  ambient: the whole GIF, on a dim blur of its own colours
     //   transition     how one GIF changes to the next: random (default),
     //                  none, or one of transition::CHOICES
     //
@@ -44,14 +45,15 @@ namespace orbit {
         uint32_t contentId(int screen) const override { return screens[screen].contentId; }
 
         enum Load { Idle, Loading, Ready, Failed };
-        // The loader's while state is Loading: target, fill, frame,
-        // frameDelay. The render task's otherwise.
+        enum Fit : uint8_t { FitFill, FitWhole, FitAmbient };
+        // The loader's while state is Loading: target, fit, frame,
+        // frameDelay, glow. The render task's otherwise.
         struct Screen {
             LGFX_Sprite *shown = nullptr;       // 240x240, PSRAM: what's up
             LGFX_Sprite *frame = nullptr;       // the next frame, being decoded or ready
             std::weak_ptr<giphy::Clip> playing; // the GIF in shown
             std::weak_ptr<giphy::Clip> target;  // the GIF frame comes from
-            bool fill = true;                   // how frame is (being) scaled
+            uint8_t fit = FitFill;              // how frame is (being) scaled
             bool advance = true;                // the job moves the GIF on a frame (not just rescales)
             bool swapNow = false;               // frame goes up as soon as it's ready (a new GIF, a new fit)
             std::atomic<int> state{Idle};       // of frame
@@ -64,6 +66,9 @@ namespace orbit {
             uint32_t contentId = 0;
             String gifId, gifTitle, gifTerm;
             uint32_t drawnSeq[2] = {}; // what each display picture holds
+            // Ambient fit: the backdrop's colours, two grids (the one following
+            // the GIF, then the one drawn), PSRAM, made on first use.
+            int16_t *glow = nullptr;
         };
 
     private:
