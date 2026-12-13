@@ -2,6 +2,7 @@
 
 #include "giphy/Giphy.h"
 #include "orbit/Control.h"
+#include "ui/Glow.h"
 #include <atomic>
 
 namespace orbit {
@@ -66,9 +67,7 @@ namespace orbit {
             uint32_t contentId = 0;
             String gifId, gifTitle, gifTerm;
             uint32_t drawnSeq[2] = {}; // what each display picture holds
-            // Ambient fit: the backdrop's colours, two grids (the one following
-            // the GIF, then the one drawn), PSRAM, made on first use.
-            int16_t *glow = nullptr;
+            ui::Glow glow; // the ambient fit's backdrop
         };
 
     private:

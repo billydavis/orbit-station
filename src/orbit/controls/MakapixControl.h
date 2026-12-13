@@ -3,6 +3,7 @@
 #include "makapix/Artwork.h"
 #include "orbit/Control.h"
 #include "ui/CurvedTab.h"
+#include "ui/Glow.h"
 
 namespace orbit {
 
@@ -21,6 +22,7 @@ namespace orbit {
     //   fit            crisp (default): largest whole multiple, centred on black
     //                  fill: covers the whole screen; long edges are trimmed and
     //                  pixels may be slightly uneven
+    //                  ambient: as crisp, on a dim blur of the art's own colours
     //   transition     how one artwork changes to the next: random (default),
     //                  none, or one of transition::CHOICES
     //   credit         false (default) or true: "art by <artist> ·
@@ -48,6 +50,9 @@ namespace orbit {
         std::weak_ptr<const makapix::Artwork> showing[5]; // for report(), without keeping it alive
         ui::CurvedTab credits[5];                         // the credit for the artwork showing
         uint32_t creditPost[5] = {};                      // which artwork credits[] is for
+        ui::Glow glows[5];                                // the ambient fit's backdrop
+        uint32_t glowPost[5] = {};                        // which artwork glows[] follows, 0 for none
+        const uint16_t *glowFrame[5] = {};                // and the frame it last moved on
     };
 
 }

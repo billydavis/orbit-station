@@ -10,13 +10,14 @@ namespace orbit {
         const char *const CHANNELS[] = {"all", "promoted", "user", "by_user", "hashtag", "reactions", nullptr};
         const char *const SORTS[] = {"random", "server_order", "created_at", nullptr};
 
-        const char *const FITS[] = {"crisp", "fill", nullptr};
+        const char *const FITS[] = {"crisp", "fill", "ambient", nullptr};
 
         // Nearest-neighbour: each screen pixel takes the art pixel under it, so
         // pixel art stays sharp. Sprite pixels are stored byte-swapped.
-        //   crisp: the largest whole multiple that fits, centred (256 shrinks to fit)
+        //   crisp: the largest whole multiple that fits, centred (256 shrinks to fit),
+        //          on glow if given
         //   fill:  covers the whole screen, centred; long edges are trimmed
-        void blit(LGFX_Sprite &spr, const makapix::Artwork &art, const uint16_t *frame, bool fill) {
+        void blit(LGFX_Sprite &spr, const makapix::Artwork &art, const uint16_t *frame, bool fill, const ui::Glow *glow) {
             int dw, dh;
             if (fill) {
                 // Scale so the shorter side spans the screen.
@@ -42,6 +43,7 @@ namespace orbit {
             const int ox = (SIZE - dw) / 2, oy = (SIZE - dh) / 2;
             const int x0 = max(ox, 0), x1 = min(ox + dw, SIZE), y0 = max(oy, 0), y1 = min(oy + dh, SIZE);
             uint16_t *dst = (uint16_t *) spr.getBuffer();
+            if (glow) glow->draw(dst, x0, x1, y0, y1);
             uint16_t row[SIZE];
             int lastSy = -1;
             for (int y = y0; y < y1; y++) {
@@ -67,7 +69,7 @@ namespace orbit {
             return status;
         }
         if ((status = optionalChoice(in, out, "fit", FITS, error))) {
-            error = "unknown makapix fit '" + in["fit"].as<String>() + "' (crisp or fill)";
+            error = "unknown makapix fit '" + in["fit"].as<String>() + "' (crisp, fill or ambient)";
             return status;
         }
         if ((status = optionalChoice(in, out, "transition", transition::CHOICES, error))) return status;
@@ -173,7 +175,20 @@ namespace orbit {
         spr.fillScreen(TFT_BLACK);
         if (s.art) {
             const uint16_t *frame = s.art->frameAt(ctx.nowMs - s.since);
-            if (frame) blit(spr, *s.art, frame, strcmp(p["fit"] | "crisp", "fill") == 0);
+            const char *fit = p["fit"] | "crisp";
+            const ui::Glow *glow = nullptr;
+            if (frame && !strcmp(fit, "ambient")) {
+                // The glow steps on with the art's frames, not with each draw;
+                // a new artwork (or a new fit) starts it afresh.
+                const bool restart = glowPost[ctx.screen] != s.art->postId;
+                if (restart || frame != glowFrame[ctx.screen]) {
+                    glows[ctx.screen].follow(frame, s.art->width, s.art->height, false, restart);
+                    glowPost[ctx.screen] = s.art->postId;
+                    glowFrame[ctx.screen] = frame;
+                }
+                if (glows[ctx.screen].ready()) glow = &glows[ctx.screen];
+            } else glowPost[ctx.screen] = 0;
+            if (frame) blit(spr, *s.art, frame, !strcmp(fit, "fill"), glow);
             if (p["credit"] | false) {
                 // Made once per artwork (its artist differs), on this task: text
                 // can only be drawn from here.
