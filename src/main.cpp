@@ -18,6 +18,7 @@
 
 #include "api/DeviceApi.h"
 #include "core/BuildStamp.h"
+#include "core/CrashDump.h"
 #include "core/Health.h"
 #include "core/Settings.h"
 #include "data/Feeds.h"
@@ -211,6 +212,7 @@ void setup() {
     for (uint32_t start = millis(); !Serial && millis() - start < 3000;) delay(10);
     logBoot();
     health::begin();
+    crashdump::begin();
 #ifdef ORBIT_SOAK
     soak::begin();
 #endif

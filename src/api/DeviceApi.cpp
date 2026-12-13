@@ -1,5 +1,6 @@
 #include "DeviceApi.h"
 #include "core/BuildStamp.h"
+#include "core/CrashDump.h"
 #include "core/Health.h"
 #include "core/Settings.h"
 #include "display/Display.h"
@@ -62,6 +63,7 @@ namespace api {
             lock["apiHeld"] = l.apiHoldUs / 1000.0f;
             doc["widget"] = "OrbIt"; // the only one; kept for info-orbs clients
             health::toJson(doc.as<JsonObject>());
+            crashdump::toJson(doc.as<JsonObject>());
             sendJson(200, doc);
         }
 
@@ -248,6 +250,8 @@ namespace api {
             doc["forgotten"] = true;
             sendJson(200, doc);
         });
+        // The chip's crash dump, raw, and erasing it once read.
+        crashdump::registerRoutes(s);
         s.onNotFound([] { sendError(404, "not found: " + server->uri()); });
     }
 

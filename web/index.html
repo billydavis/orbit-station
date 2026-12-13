@@ -269,6 +269,8 @@ function renderStats(s) {
     stat("Largest internal block", kb(block), "lowest " + kb(s.lowestLargestFreeBlock), blockCls),
     stat("PSRAM free", kb(s.freePsram), "of 8 MB, lowest " + kb(s.minFreePsram), "", s.freePsram / 8388608),
     stat("Last restart", esc(s.lastRestart || "?"), esc(s.lastRestartDetail || ""), normal ? "" : "warn"),
+    ...(s.crashDump ? [stat("Crash dump", esc(s.crashDump.task || "saved"),
+      (s.crashDump.pc ? esc(s.crashDump.pc) + ", " : "") + (s.crashDump.fromLastRestart ? "from the last restart" : "from an earlier crash"), "warn")] : []),
   ].join("");
 }
 
@@ -349,7 +351,11 @@ const EP = {
   ],
   epBoard: [
     ["GET", B + "/system", "Address, WiFi, memory, firmware",
-      `<p>Includes <code>largestFreeBlock</code> (HTTPS needs about 17 KB in one piece), the last restart's reason, and <code>firmwareElfSha</code> for matching a crash to its build.</p>`],
+      `<p>Includes <code>largestFreeBlock</code> (HTTPS needs about 17 KB in one piece), the last restart's reason, and <code>firmwareElfSha</code> for matching a crash to its build.
+       <code>crashDump</code>, while one is waiting in flash: its task, <code>pc</code>, <code>backtrace</code>, <code>elfSha</code> and whether it matches this firmware.</p>`],
+    ["GET", B + "/crashdump", "The last crash dump, raw",
+      `<p>As the chip saved it, for <code>esp-coredump info_corefile --core-format raw</code> with the ELF from the matching build. <code>404</code> if there's none.</p>`],
+    ["DELETE", B + "/crashdump", "Erase the crash dump", `<p>Once read. The next crash writes a new one either way.</p>`],
     ["GET", B + "/settings", "Timezone, units, weather location, API keys",
       `<p>The keys are reported masked.</p>`],
     ["POST", B + "/settings", "Change settings",
